@@ -358,15 +358,43 @@ function setConn(kind) {
       : "连接已断开，请刷新页面重试";
 }
 
+let onlineMembers = null;
+let reportedPermission = "";
+
+function notificationAccess() {
+  if (!hasNotify) return "off";
+  return Notification.permission === "granted" ? "on" : "off";
+}
+
+function syncPermission() {
+  if (!es || reportedPermission === notificationAccess()) return;
+  closeSSE();
+  connectSSE();
+}
+
+window.addEventListener("focus", syncPermission);
+document.addEventListener("visibilitychange", syncPermission);
+navigator.permissions?.query({ name: "notifications" }).then(status => {
+  status.onchange = syncPermission;
+}).catch(() => {});
+
 function connectSSE() {
   if (es || !sessionActive) return;
-  es = new EventSource("/api/events");
+  reportedPermission = notificationAccess();
+  es = new EventSource("/api/events?notify=" + reportedPermission);
+  es.addEventListener("presence", event => {
+    if (event.target !== es) return;
+    onlineMembers = new Map(Object.entries(JSON.parse(event.data)));
+    if (isCaptain()) renderMembers();
+  });
   es.onopen = () => {
     clearTimeout(sseRetryTimer);
     setConn("ok");
     refreshState();
   };
   es.onerror = () => {
+    onlineMembers = null;
+    if (isCaptain()) renderMembers();
     if (!es) return;
     if (es.readyState === EventSource.CLOSED) {
       // 服务端短暂不可用会令 EventSource 进入 CLOSED 且不再自动重连，延时重建以恢复实时通道。
@@ -390,6 +418,7 @@ function closeSSE() {
   es.onopen = null;
   es.onerror = null;
   es.onmessage = null;
+  onlineMembers = null;
   es.close();
   es = null;
 }
@@ -589,6 +618,7 @@ async function requestPerm() {
   } catch {
     toast("通知权限申请失败，请重试");
   } finally {
+    syncPermission();
     btn.disabled = false;
     renderPerm();
   }
@@ -953,6 +983,11 @@ function renderAdmin() {
   renderManager();
   const captain = isCaptain();
   $("admin-block").hidden = !captain;
+  renderMembers();
+}
+
+function renderMembers() {
+  const captain = isCaptain();
   const list = $("member-list");
   list.replaceChildren();
   if (!captain) return;
@@ -962,10 +997,18 @@ function renderAdmin() {
     return;
   }
   for (const m of members) {
-    list.append(el("li", { class: "member" },
+    const status = !m.active ? "inactive" : !onlineMembers ? "pending"
+      : onlineMembers.has(m.name) ? "online" : "offline";
+    const labels = { inactive: "已停用", pending: "连接中", online: "在线", offline: "离线" };
+    const badge = el("span", { class: "member-state is-" + status, text: labels[status] });
+    const row = el("li", { class: "member" },
       el("span", { class: "member-name", text: m.name }),
       el("span", { class: "role " + (m.role === "captain" ? "role-captain" : "role-member"), text: m.role === "captain" ? "队长" : "队员" }),
-      el("span", { class: "member-state " + (m.active ? "is-active" : "is-inactive"), text: m.active ? "已启用" : "已停用" })));
+      badge);
+    if (status === "online" && onlineMembers.get(m.name)) {
+      row.insertBefore(el("span", { class: "member-warning", text: "通知未开启" }), badge);
+    }
+    list.append(row);
   }
 }
 

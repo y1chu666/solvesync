@@ -189,7 +189,7 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			s.methodNotAllowed(w)
 			return
 		}
-		s.hub.Serve(w, r, s.store)
+		s.hub.Serve(w, r, s.store, viewer)
 	case "/api/test/broadcast":
 		if r.Method != http.MethodPost {
 			s.methodNotAllowed(w)

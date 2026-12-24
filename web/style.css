@@ -412,8 +412,17 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 .member-name { font-weight: 600; word-break: break-word; }
 
 .member-state { margin-left: auto; font-size: 12.5px; white-space: nowrap; }
-.member-state.is-active { color: var(--ok-text); }
-.member-state.is-inactive { color: var(--muted); }
+.member-state.is-online { color: var(--ok-text); }
+.member-state.is-offline, .member-state.is-pending { color: var(--muted); }
+.member-state.is-online::before, .member-state.is-offline::before {
+  content: ""; display: inline-block; width: 7px; height: 7px;
+  margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px;
+}
+.member-state.is-inactive, .member-warning { padding: 2px 6px; border-radius: 5px; font-size: 12px; white-space: nowrap; }
+.member-state.is-inactive { color: #a62424; background: #ffe4e4; }
+.member-warning { color: #874100; background: #fff0d0; margin-left: auto; }
+.member-warning + .member-state { margin-left: 0; }
+.member-list .member { flex-wrap: wrap; }
 
 /* 最近动态侧栏 */
 .activity { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
