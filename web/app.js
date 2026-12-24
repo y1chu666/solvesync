@@ -409,7 +409,7 @@ function onServerEvent(e) {
     }
     pushEvent(msg, isTest ? 0 : id);
     sysNotify((isTest ? "[测试] " : "") + "题目已解出",
-      `${msg.category} 类型 · ${msg.title} 已完成`, "solved-" + msg.challengeId);
+      `${msg.category} 类型 · ${msg.title} 已完成`, "challenge-" + msg.challengeId);
     if (isTest) {
       clearTimeout(tempTimer);
       tempTitle = `[测试] [已解出] ${msg.title} · ${DEFAULT_TITLE}`;
@@ -418,7 +418,7 @@ function onServerEvent(e) {
     }
     if (!state || !state.me || msg.by !== state.me.name) {
       unreadIds.add(msg.challengeId);
-      unreadInfo = { category: msg.category || "", title: msg.title || "" };
+      unreadInfo = { type, category: msg.category || "", title: msg.title || "" };
       renderTitle();
     }
     refreshState();
@@ -429,8 +429,13 @@ function onServerEvent(e) {
     if (id <= seenEventId) return;
     seenEventId = id;
     pushEvent(msg, id);
-    unreadIds.delete(msg.challengeId);
-    renderTitle();
+    sysNotify("[已还原] 题目恢复为未解出",
+      `${msg.by} 将 ${msg.category} · ${msg.title} 恢复为未解出`, "challenge-" + msg.challengeId);
+    if (document.hidden || !document.hasFocus()) {
+      unreadIds.add(msg.challengeId);
+      unreadInfo = { type, category: msg.category || "", title: msg.title || "" };
+      renderTitle();
+    }
     refreshState();
   } else if (type === "update") {
     refreshState();
@@ -535,9 +540,11 @@ function renderTitle() {
   if (tempTitle) {
     title = tempTitle;
   } else if (unreadIds.size === 1 && unreadInfo) {
-    title = `[已解出] ${unreadInfo.category} 类型 · ${unreadInfo.title} 已完成 · ${DEFAULT_TITLE}`;
+    title = unreadInfo.type === "reopened"
+      ? `[已还原] ${unreadInfo.category} · ${unreadInfo.title} 恢复为未解出 · ${DEFAULT_TITLE}`
+      : `[已解出] ${unreadInfo.category} 类型 · ${unreadInfo.title} 已完成 · ${DEFAULT_TITLE}`;
   } else if (unreadIds.size >= 2) {
-    title = `有 ${unreadIds.size} 题已完成 · ${DEFAULT_TITLE}`;
+    title = `有 ${unreadIds.size} 道题状态更新 · ${DEFAULT_TITLE}`;
   }
   document.title = title;
   const icon = unreadIds.size > 0 ? ICON_UNREAD : ICON_NORMAL;
