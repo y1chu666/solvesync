@@ -1,0 +1,11 @@
+# 运行数据与本地配置含令牌，不纳入版本管理
+/data/
+/config.json
+/team.json
+/problems.json
+/links.txt
+# 构建产物
+/ctf-notify
+/ctf-notify.exe
+*.test
+.DS_Store
