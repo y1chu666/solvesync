@@ -172,6 +172,9 @@ function resetSession() {
   $("board").replaceChildren();
   $("member-list").replaceChildren();
   $("activity").replaceChildren();
+  $("personal-list").replaceChildren();
+  $("sort-time").setAttribute("aria-pressed", "true");
+  $("sort-category").setAttribute("aria-pressed", "false");
   renderTitle();
 }
 
@@ -713,7 +716,32 @@ async function onBroadcastTest() {
 
 /* ---------- 题目列表渲染 ---------- */
 
+function renderPersonal() {
+  if (!state?.me) return;
+  const list = $("personal-list");
+  const grouped = $("sort-category").getAttribute("aria-pressed") === "true";
+  const order = new Map();
+  const rows = [];
+  for (const ch of state.challenges || []) {
+    if (!order.has(ch.category)) order.set(ch.category, order.size);
+    if (ch.status === "solved" && ch.solvedBy === state.me.name) rows.push(ch);
+  }
+  rows.sort((a, b) => (grouped && order.get(a.category) - order.get(b.category))
+    || b.solvedAt - a.solvedAt || b.id - a.id);
+  $("personal-count").textContent = rows.length + " 题";
+  const content = document.createDocumentFragment();
+  for (const ch of rows) {
+    const tag = el("span", { text: ch.category, title: ch.category });
+    tag.style.setProperty("--hue", (order.get(ch.category) * 137 + 215) % 360);
+    content.append(el("li", {}, tag, el("span", { text: ch.title, title: ch.title }),
+      el("time", { text: formatTime(ch.solvedAt).slice(0, 5), title: formatTime(ch.solvedAt) })));
+  }
+  if (!rows.length) content.append(el("li", { class: "activity-empty", text: "暂无已解出的题目" }));
+  list.replaceChildren(content);
+}
+
 function renderBoard() {
+  renderPersonal();
   if (!state) return;
   const brand = document.querySelector(".brand-name");
   brand.textContent = [state.contestName, state.teamName].filter(Boolean).join(" · ") || "CTF 进度板";
@@ -1112,6 +1140,15 @@ function bindEvents() {
     $("managed-list").scrollTop = 0;
     renderManager();
   });
+  for (const button of [$("sort-time"), $("sort-category")]) {
+    button.onclick = () => {
+      if (button.getAttribute("aria-pressed") === "true") return;
+      $("sort-time").setAttribute("aria-pressed", String(button.id === "sort-time"));
+      $("sort-category").setAttribute("aria-pressed", String(button.id === "sort-category"));
+      $("personal-list").scrollTop = 0;
+      renderPersonal();
+    };
+  }
   $("managed-list").addEventListener("click", event => {
     const button = event.target.closest("button[data-action]");
     if (!button || !isCaptain()) return;

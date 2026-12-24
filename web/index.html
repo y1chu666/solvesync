@@ -38,9 +38,20 @@
   <main class="workspace">
     <div id="board" class="board-col" aria-label="题目分类"></div>
 
-    <aside class="panel activity" aria-label="最近动态">
+    <aside class="panel activity" aria-label="最近动态与我的战绩">
       <h2 class="panel-title">最近动态</h2>
       <ol id="activity" class="activity-list"></ol>
+      <section class="personal" aria-labelledby="personal-title">
+        <div class="personal-head">
+          <h2 id="personal-title">我的战绩</h2>
+          <small id="personal-count">0 题</small>
+          <div role="group" aria-label="战绩排序">
+            <button type="button" id="sort-time" aria-pressed="true">时间</button>
+            <button type="button" id="sort-category" aria-pressed="false">题型</button>
+          </div>
+        </div>
+        <ol id="personal-list"></ol>
+      </section>
     </aside>
   </main>
 </div>
