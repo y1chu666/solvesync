@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>CTF 进度板</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<div id="boot" class="gate"><p class="muted">正在加载…</p></div>
+
+<div id="gate" class="gate" hidden>
+  <div class="gate-card">
+    <h1 class="gate-title">CTF 进度板</h1>
+    <p id="gate-msg" class="gate-msg"></p>
+    <button id="gate-retry" class="btn btn-primary" type="button" hidden>重试</button>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-name">CTF 进度板</span>
+      <span id="conn" class="conn" data-state="connecting"><i class="dot"></i><span id="conn-text">连接中…</span></span>
+    </div>
+    <div class="userbox">
+      <span id="user-name" class="user-name"></span>
+      <span id="user-role" class="role"></span>
+      <button id="logout" class="btn btn-ghost" type="button">退出</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="panel notice-panel" aria-label="通知设置">
+      <div class="row wrap-row">
+        <div class="perm">
+          <span class="label">系统通知</span>
+          <span id="perm-text" class="perm-text"></span>
+          <button id="perm-btn" class="btn btn-primary" type="button" hidden>开启通知</button>
+        </div>
+        <button id="test-self" class="btn" type="button">给自己发测试通知</button>
+      </div>
+    </section>
+
+    <section id="board" class="board" aria-label="题目看板"></section>
+
+    <details id="admin" class="panel admin" hidden>
+      <summary>队长管理</summary>
+      <form id="add-form" class="add-form" autocomplete="off">
+        <h3 class="sub-title">新增题目</h3>
+        <div class="row wrap-row">
+          <input id="add-category" type="text" placeholder="分类，例如 Web" aria-label="分类">
+          <input id="add-title" type="text" placeholder="题目名称" aria-label="题目名称">
+          <button class="btn btn-primary" type="submit">添加</button>
+        </div>
+      </form>
+      <div class="members">
+        <h3 class="sub-title">成员列表</h3>
+        <ul id="member-list" class="member-list"></ul>
+      </div>
+    </details>
+
+    <section class="panel activity" aria-label="最近动态">
+      <h2 class="panel-title">最近动态</h2>
+      <ol id="activity" class="activity-list"></ol>
+    </section>
+  </main>
+</div>
+
+<dialog id="edit-dialog" class="dialog">
+  <form id="edit-form" autocomplete="off">
+    <h3 class="dialog-title">编辑题目</h3>
+    <label class="field">分类
+      <input id="edit-category" type="text">
+    </label>
+    <label class="field">题目名称
+      <input id="edit-title" type="text">
+    </label>
+    <div class="dialog-actions">
+      <button id="edit-cancel" class="btn" type="button">取消</button>
+      <button class="btn btn-primary" type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
