@@ -158,6 +158,8 @@ function resetSession() {
   sessionActive = false;
   state = null;
   etag = "";
+  pulses.clear();
+  clearTimeout(pulseTimer);
   unreadIds.clear();
   unreadInfo = null;
   seenEventId = 0;
@@ -407,6 +409,7 @@ function onServerEvent(e) {
       if (id <= lastSeen) return;
       seenEventId = id;
     }
+    if (!isTest) queuePulse(msg);
     pushEvent(msg, isTest ? 0 : id);
     sysNotify((isTest ? "[测试] " : "") + "题目已解出",
       `${msg.category} 类型 · ${msg.title} 已完成`, "challenge-" + msg.challengeId);
@@ -428,6 +431,7 @@ function onServerEvent(e) {
   if (type === "reopened") {
     if (id <= seenEventId) return;
     seenEventId = id;
+    queuePulse(msg);
     pushEvent(msg, id);
     sysNotify("[已还原] 题目恢复为未解出",
       `${msg.by} 将 ${msg.category} · ${msg.title} 恢复为未解出`, "challenge-" + msg.challengeId);
@@ -442,12 +446,65 @@ function onServerEvent(e) {
   }
 }
 
+const PULSE_DURATION = 5000;
+const pulses = new Map();
+let pulseTimer;
+
+function queuePulse(msg) {
+  const key = String(msg.challengeId);
+  pulses.delete(key);
+  pulses.set(key, { id: String(msg.id), type: msg.type, start: null });
+  if (pulses.size > 100) pulses.delete(pulses.keys().next().value);
+  paintPulses();
+}
+
+function paintPulses() {
+  if (!pulses.size || document.hidden || !document.hasFocus()) return;
+  const now = performance.now();
+  let delay = PULSE_DURATION;
+  const targets = new Map();
+  for (const [key, pulse] of pulses) {
+    pulse.start ??= now;
+    const remaining = PULSE_DURATION - (now - pulse.start);
+    if (remaining <= 0) {
+      pulses.delete(key);
+      continue;
+    }
+    delay = Math.min(delay, remaining);
+    const card = document.querySelector(`[data-pulse-card="${key}"]`);
+    const activity = document.querySelector(`[data-pulse-event="${pulse.id}"]`);
+    if (activity) targets.set(activity, pulse);
+    if (card && card.classList.contains("is-solved") === (pulse.type === "solved")) {
+      targets.set(card, pulse);
+    }
+  }
+  for (const node of document.querySelectorAll("[data-pulsing]")) {
+    if (targets.get(node)?.id !== node.dataset.pulsing) {
+      delete node.dataset.pulsing;
+      delete node.dataset.pulseType;
+      node.style.removeProperty("--pulse-delay");
+    }
+  }
+  for (const [node, pulse] of targets) {
+    if (node.dataset.pulsing === pulse.id) continue;
+    node.style.setProperty("--pulse-delay", (pulse.start - now) + "ms");
+    node.dataset.pulseType = pulse.type;
+    node.dataset.pulsing = pulse.id;
+  }
+  clearTimeout(pulseTimer);
+  if (pulses.size) pulseTimer = setTimeout(paintPulses, Math.ceil(delay));
+}
+
+window.addEventListener("focus", paintPulses);
+document.addEventListener("visibilitychange", paintPulses);
+
 function pushEvent(msg, id) {
   if (id && events.some(event => event.id === id)) return;
   events.unshift({
     id,
     at: msg.at || Math.floor(Date.now() / 1000),
     actor: (msg.test ? "[测试] " : "") + (msg.by || "未知成员"),
+    pulseId: msg.id,
     solved: msg.type === "solved",
     challenge: [msg.category, msg.title].filter(Boolean).join(" / "),
   });
@@ -455,11 +512,12 @@ function pushEvent(msg, id) {
   const list = $("activity");
   list.querySelector(".activity-empty")?.remove();
   list.prepend(eventRow(events[0]));
+  if (pulses.size) paintPulses();
   if (list.childElementCount > MAX_EVENTS) list.lastElementChild.remove();
 }
 
 function eventRow(ev) {
-  return el("li", { class: "activity-item" },
+  return el("li", { "data-pulse-event": ev.pulseId, class: "activity-item" },
     el("time", { class: "activity-time", text: formatTime(ev.at) }),
     el("span", { class: "activity-text" },
       el("strong", { text: ev.actor }), " ",
@@ -469,6 +527,7 @@ function eventRow(ev) {
 }
 
 function renderEvents() {
+  if (pulses.size) requestAnimationFrame(paintPulses);
   const list = $("activity");
   list.replaceChildren();
   if (!events.length) {
@@ -629,6 +688,7 @@ function renderBoard() {
   const brand = document.querySelector(".brand-name");
   brand.textContent = [state.contestName, state.teamName].filter(Boolean).join(" · ") || "CTF 进度板";
   brand.title = brand.textContent;
+  if (pulses.size) requestAnimationFrame(paintPulses);
   const board = $("board");
   const list = [...(state.challenges || [])].sort((a, b) => a.id - b.id);
   const groups = new Map();
@@ -823,6 +883,8 @@ function renderRow(ch) {
     if (captain) actions.append(button("solve", "标记已解", "btn-ok"));
   }
   row.append(actions);
+  row.dataset.pulseCard = ch.id;
+  if (pulses.has(String(ch.id))) requestAnimationFrame(paintPulses);
   return row;
 }
 
