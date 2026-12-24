@@ -20,9 +20,8 @@ let sessionActive = false;
 let refreshBusy = false;
 let refreshAgain = false;
 
-// 未读解出按题目 id 去重，同一题重新打开后再次解出仍只计一条。
-const unreadIds = new Set();
-let unreadInfo = null;
+let unread = 0;
+let unreadLatest = "";
 let tempTitle = "";
 let tempTimer = 0;
 let seenEventId = 0;
@@ -153,8 +152,8 @@ function resetSession() {
   sessionActive = false;
   state = null;
   etag = "";
-  unreadIds.clear();
-  unreadInfo = null;
+  unread = 0;
+  unreadLatest = "";
   seenEventId = 0;
   tempTitle = "";
   clearTimeout(tempTimer);
@@ -390,8 +389,8 @@ function onServerEvent(e) {
       return;
     }
     if (!state || !state.me || msg.by !== state.me.name) {
-      unreadIds.add(msg.challengeId);
-      unreadInfo = { category: msg.category || "", title: msg.title || "" };
+      unread += 1;
+      unreadLatest = msg.title || "";
       renderTitle();
     }
     refreshState();
@@ -480,13 +479,12 @@ function renderTitle() {
   let title = DEFAULT_TITLE;
   if (tempTitle) {
     title = tempTitle;
-  } else if (unreadIds.size === 1 && unreadInfo) {
-    title = `[已解出] ${unreadInfo.category} 类型 · ${unreadInfo.title} 已完成 · ${DEFAULT_TITLE}`;
-  } else if (unreadIds.size >= 2) {
-    title = `有 ${unreadIds.size} 题已完成 · ${DEFAULT_TITLE}`;
+  } else if (unread > 0) {
+    const prefix = unread > 1 ? `(${unread}) ` : "";
+    title = `${prefix}[已解出] ${unreadLatest} · ${DEFAULT_TITLE}`;
   }
   document.title = title;
-  const icon = unreadIds.size > 0 ? ICON_UNREAD : ICON_NORMAL;
+  const icon = unread > 0 ? ICON_UNREAD : ICON_NORMAL;
   const link = document.querySelector('link[rel="icon"]');
   if (link && link.getAttribute("href") !== icon) link.setAttribute("href", icon);
 }
@@ -502,9 +500,9 @@ function watchFocus() {
 
 function onPageVisible(fromVisibility) {
   let changed = false;
-  if (unreadIds.size > 0) {
-    unreadIds.clear();
-    unreadInfo = null;
+  if (unread > 0) {
+    unread = 0;
+    unreadLatest = "";
     changed = true;
   }
   if (tempTitle) {
@@ -517,7 +515,7 @@ function onPageVisible(fromVisibility) {
 }
 
 function onSelfTest() {
-  sysNotify("[测试] 题目已解出", "测试类型 · 通知测试 已完成", "local-test");
+  sysNotify("[测试] 题目已解出", "测试类型 · 通知测试 已完成", "solved-test-local");
   clearTimeout(tempTimer);
   tempTitle = "[测试] [已解出] 通知测试 · CTF 进度板";
   tempTimer = setTimeout(() => {
