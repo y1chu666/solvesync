@@ -74,9 +74,15 @@ func isHTTPS(r *http.Request) bool {
 	return r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
 }
 
+func cookieName(r *http.Request) string {
+	if id, ok := r.Context().Value(gameKey{}).(string); ok {
+		return sessionCookie + "_" + id
+	}
+	return sessionCookie
+}
 func setSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookie,
+		Name:     cookieName(r),
 		Value:    value,
 		Path:     "/",
 		MaxAge:   maxAge,
@@ -88,11 +94,12 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxA
 
 // authenticate 每次请求都验签并回查数据库，成员被停用或删除后会话立即失效。
 func (s *Server) authenticate(r *http.Request) *User {
-	c, err := r.Cookie(sessionCookie)
+	c, err := r.Cookie(cookieName(r))
 	if err != nil || c.Value == "" {
 		return nil
 	}
-	uid, ok := verifySession(s.secret, c.Value)
+	raw, _, _ := strings.Cut(c.Value, "~")
+	uid, ok := verifySession(s.secret, raw)
 	if !ok {
 		return nil
 	}
@@ -103,6 +110,17 @@ func (s *Server) authenticate(r *http.Request) *User {
 		Scan(&u.ID, &u.Name, &u.Role, &active)
 	if errors.Is(err, sql.ErrNoRows) || err != nil {
 		return nil
+	}
+	var version string
+	err = s.store.db.QueryRow("SELECT value FROM meta WHERE key=?", fmt.Sprintf("revoked-%d", uid)).Scan(&version)
+	if err != nil && err != sql.ErrNoRows {
+		return nil
+	}
+	if err == nil {
+		_, proof, _ := strings.Cut(c.Value, "~")
+		if id, ok := verifySession(append([]byte(version), s.secret...), proof); !ok || id != uid {
+			return nil
+		}
 	}
 	if active == 0 {
 		return nil

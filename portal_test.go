@@ -1,0 +1,84 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestPortalLifecycle(t *testing.T) {
+	dir := t.TempDir()
+	st, e := openStore(dir)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer st.Close()
+	p, e := newPortal(&Server{store: st, cfg: Config{DataDir: dir}, hub: newHub()})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer func() {
+		for _, s := range p.games {
+			if s != p.base {
+				s.store.Close()
+			}
+		}
+	}()
+	call := func(path string, body any, c *http.Cookie, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		data, _ := json.Marshal(body)
+		method := "POST"
+		if body == nil {
+			method = "GET"
+		}
+		req := httptest.NewRequest(method, "http://127.0.0.1:18194"+path, bytes.NewReader(data))
+		req.RemoteAddr = "127.0.0.1:8000"
+		req.Header.Set("X-Manager", "1")
+		req.Header.Set("Content-Type", "application/json")
+		if c != nil {
+			req.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		p.ServeHTTP(w, req)
+		if w.Code != status {
+			t.Fatalf("%s: %d, want %d", path, w.Code, status)
+		}
+		return w
+	}
+	const api = "/manage/api"
+	pass, _ := generateToken()
+	root := call(api, request{Action: "setup", Password: pass}, nil, 200).Result().Cookies()[0]
+	call(api, request{Action: "add", Name: "alice", Password: pass}, root, 200)
+	user := call(api, request{Action: "login", Name: "alice", Password: pass}, nil, 200).Result().Cookies()[0]
+	call(api, request{Action: "detail", ID: "original"}, user, 403)
+	call(api, request{Action: "disable", Name: "root"}, user, 403)
+	w := call(api, request{Action: "create", Title: "A", Team: "B", Captain: "C", End: time.Now().Unix() + 3600}, user, 200)
+	var links map[string]string
+	if json.Unmarshal(w.Body.Bytes(), &links) != nil {
+		t.Fatal("links")
+	}
+	prefix, token, ok := strings.Cut(links["C"], "#t=")
+	if !ok {
+		t.Fatal("missing link")
+	}
+	id := strings.Split(prefix, "/")[2]
+	login := loginBody{Token: token}
+	cookie := call(prefix+"api/login", login, nil, 200).Result().Cookies()[0]
+	call(prefix+"api/me", nil, cookie, 200)
+	call(api, request{Action: "rotate", Name: "C", ID: id, Password: pass}, user, 200)
+	call(prefix+"api/me", nil, cookie, 401)
+	call(prefix+"api/login", login, nil, 401)
+	if _, err := p.db.Exec("UPDATE games SET raw='broken',finish=1 WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	call(prefix+"api/challenges", request{}, cookie, 403)
+	if call(api, request{Action: "export", ID: id}, root, 200).Body.String() != "broken" {
+		t.Fatal("raw export")
+	}
+	call(api, request{Action: "disable", Name: "alice"}, root, 200)
+	call(api, request{Action: "list"}, user, 401)
+}

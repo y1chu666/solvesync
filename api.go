@@ -248,7 +248,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	exp := time.Now().Unix() + sessionTTL
-	setSessionCookie(w, r, signSession(s.secret, u.ID, exp), sessionTTL)
+	setSessionCookie(w, r, signSession(s.secret, u.ID, exp)+"~"+signSession(append([]byte(hashToken(body.Token)), s.secret...), u.ID, exp), sessionTTL)
 	writeJSON(w, http.StatusOK, map[string]any{"user": UserInfo{Name: u.Name, Role: u.Role}})
 }
 

@@ -55,9 +55,13 @@ func main() {
 	go watcher.Run(ctx)
 
 	hub := newHub()
+	portal, err := newPortal(&Server{store: store, cfg: cfg, hub: hub, secret: secret})
+	if err != nil {
+		log.Fatal(err)
+	}
 	srv := &http.Server{
 		Addr:              cfg.Listen,
-		Handler:           &Server{store: store, cfg: cfg, hub: hub, secret: secret},
+		Handler:           http.NewCrossOriginProtection().Handler(portal),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	ln, err := net.Listen("tcp", cfg.Listen)

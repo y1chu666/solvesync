@@ -72,6 +72,10 @@ CREATE TABLE IF NOT EXISTS meta (
 	key TEXT PRIMARY KEY,
 	value TEXT NOT NULL
 );
+CREATE TRIGGER IF NOT EXISTS revoke_sessions AFTER UPDATE OF token_hash ON users
+BEGIN
+ INSERT OR REPLACE INTO meta(key,value) VALUES('revoked-' || NEW.id,NEW.token_hash);
+END;
 `
 
 func openStore(dataDir string) (*Store, error) {
