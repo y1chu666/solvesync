@@ -20,8 +20,9 @@ let sessionActive = false;
 let refreshBusy = false;
 let refreshAgain = false;
 
-let unread = 0;
-let unreadLatest = "";
+// 未读解出按题目 id 去重，同一题重新打开后再次解出仍只计一条。
+const unreadIds = new Set();
+let unreadInfo = null;
 let tempTitle = "";
 let tempTimer = 0;
 let seenEventId = 0;
@@ -29,6 +30,8 @@ let editingId = 0;
 let toastTimer = 0;
 let focusWatching = false;
 const events = [];
+// 记录用户手动折叠的分类，状态刷新重建列表时保持折叠状态。
+const collapsedCats = new Set();
 
 /* ---------- 通用工具 ---------- */
 
@@ -69,6 +72,9 @@ function toast(message) {
   node.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => node.classList.remove("show"), 3200);
+  // 模态对话框位于顶层，全局轻提示会被遮罩盖住，因此在当前打开的对话框内同步显示一份。
+  const statusNode = document.querySelector("dialog[open] .set-status");
+  if (statusNode) statusNode.textContent = message;
 }
 
 /* ---------- 网络请求 ---------- */
@@ -152,12 +158,15 @@ function resetSession() {
   sessionActive = false;
   state = null;
   etag = "";
-  unread = 0;
-  unreadLatest = "";
+  unreadIds.clear();
+  unreadInfo = null;
   seenEventId = 0;
   tempTitle = "";
   clearTimeout(tempTimer);
   events.length = 0;
+  collapsedCats.clear();
+  $("progress-count").textContent = "";
+  categoryPage = 0;
   $("board").replaceChildren();
   $("member-list").replaceChildren();
   $("activity").replaceChildren();
@@ -168,8 +177,9 @@ function sessionLost(message) {
   if (!sessionActive) return;
   closeSSE();
   resetSession();
-  const dialog = $("edit-dialog");
-  if (dialog.open) dialog.close();
+  const editDialog = $("edit-dialog");
+  if (editDialog.open) editDialog.close();
+  closeSettings();
   showGate(message || "登录状态已失效，请使用队长分发的专属链接重新访问。", false);
 }
 
@@ -177,6 +187,7 @@ async function onLogout() {
   await api("POST", "/api/logout");
   closeSSE();
   resetSession();
+  closeSettings();
   showGate("已退出登录，请使用队长分发的专属链接访问。", false);
 }
 
@@ -194,7 +205,21 @@ function isCaptain() {
 
 /* ---------- 状态快照 ---------- */
 
-async function refreshState() {
+let pendingRefresh;
+
+function refreshState() {
+  if (!pendingRefresh) {
+    pendingRefresh = new Promise((resolve, reject) => {
+      setTimeout(() => {
+        pendingRefresh = null;
+        loadState().then(resolve, reject);
+      }, 40);
+    });
+  }
+  return pendingRefresh;
+}
+
+async function loadState() {
   if (!sessionActive) return;
   if (refreshBusy) {
     refreshAgain = true;
@@ -238,6 +263,9 @@ async function fetchState() {
 }
 
 function applyState(next) {
+  if (!state && Array.isArray(next.recent)) {
+    for (const event of [...next.recent].reverse()) pushEvent(event, event.id);
+  }
   state = next;
   if (state.me) applyUser(state.me);
   renderBoard();
@@ -375,7 +403,7 @@ function onServerEvent(e) {
     // 测试推送复用 solved 类型，id 固定为 0，不参与去重与未读计数。
     const isTest = msg.test === true;
     if (!isTest) {
-      const lastSeen = Math.max(state ? state.lastEventId || 0 : 0, seenEventId);
+      const lastSeen = seenEventId;
       if (id <= lastSeen) return;
       seenEventId = id;
     }
@@ -384,40 +412,55 @@ function onServerEvent(e) {
       `${msg.category} 类型 · ${msg.title} 已完成`, "solved-" + msg.challengeId);
     if (isTest) {
       clearTimeout(tempTimer);
-      tempTitle = `[测试] [已解出] ${msg.title} · CTF 进度板`;
+      tempTitle = `[测试] [已解出] ${msg.title} · ${DEFAULT_TITLE}`;
       renderTitle();
       return;
     }
     if (!state || !state.me || msg.by !== state.me.name) {
-      unread += 1;
-      unreadLatest = msg.title || "";
+      unreadIds.add(msg.challengeId);
+      unreadInfo = { category: msg.category || "", title: msg.title || "" };
       renderTitle();
     }
     refreshState();
     return;
   }
 
-  if (type === "update") {
+  if (type === "reopened") {
+    if (id <= seenEventId) return;
+    seenEventId = id;
     pushEvent(msg, id);
+    unreadIds.delete(msg.challengeId);
+    renderTitle();
+    refreshState();
+  } else if (type === "update") {
     refreshState();
   }
 }
 
-function eventText(msg) {
-  if (msg.type === "solved") {
-    return `${msg.test ? "[测试] " : ""}${msg.category} / ${msg.title} 已完成`;
-  }
-  return msg.by ? `${msg.by} 更新了 ${msg.category} / ${msg.title}` : "题目状态有更新";
-}
-
 function pushEvent(msg, id) {
+  if (id && events.some(event => event.id === id)) return;
   events.unshift({
     id,
     at: msg.at || Math.floor(Date.now() / 1000),
-    text: eventText(msg),
+    actor: (msg.test ? "[测试] " : "") + (msg.by || "未知成员"),
+    solved: msg.type === "solved",
+    challenge: [msg.category, msg.title].filter(Boolean).join(" / "),
   });
   if (events.length > MAX_EVENTS) events.length = MAX_EVENTS;
-  renderEvents();
+  const list = $("activity");
+  list.querySelector(".activity-empty")?.remove();
+  list.prepend(eventRow(events[0]));
+  if (list.childElementCount > MAX_EVENTS) list.lastElementChild.remove();
+}
+
+function eventRow(ev) {
+  return el("li", { class: "activity-item" },
+    el("time", { class: "activity-time", text: formatTime(ev.at) }),
+    el("span", { class: "activity-text" },
+      el("strong", { text: ev.actor }), " ",
+      el("b", { class: ev.solved ? "action-solve" : "action-restore",
+        text: ev.solved ? "解出了" : "还原了" }), " ",
+      el("span", { class: "event-title", text: ev.challenge })));
 }
 
 function renderEvents() {
@@ -427,11 +470,7 @@ function renderEvents() {
     list.append(el("li", { class: "activity-empty", text: "暂无动态" }));
     return;
   }
-  for (const ev of events) {
-    list.append(el("li", { class: "activity-item" },
-      el("time", { class: "activity-time", text: formatTime(ev.at) }),
-      el("span", { class: "activity-text", text: ev.text })));
-  }
+  for (const ev of events) list.append(eventRow(ev));
 }
 
 /* ---------- 系统通知与标题 ---------- */
@@ -479,12 +518,13 @@ function renderTitle() {
   let title = DEFAULT_TITLE;
   if (tempTitle) {
     title = tempTitle;
-  } else if (unread > 0) {
-    const prefix = unread > 1 ? `(${unread}) ` : "";
-    title = `${prefix}[已解出] ${unreadLatest} · ${DEFAULT_TITLE}`;
+  } else if (unreadIds.size === 1 && unreadInfo) {
+    title = `[已解出] ${unreadInfo.category} 类型 · ${unreadInfo.title} 已完成 · ${DEFAULT_TITLE}`;
+  } else if (unreadIds.size >= 2) {
+    title = `有 ${unreadIds.size} 题已完成 · ${DEFAULT_TITLE}`;
   }
   document.title = title;
-  const icon = unread > 0 ? ICON_UNREAD : ICON_NORMAL;
+  const icon = unreadIds.size > 0 ? ICON_UNREAD : ICON_NORMAL;
   const link = document.querySelector('link[rel="icon"]');
   if (link && link.getAttribute("href") !== icon) link.setAttribute("href", icon);
 }
@@ -500,9 +540,9 @@ function watchFocus() {
 
 function onPageVisible(fromVisibility) {
   let changed = false;
-  if (unread > 0) {
-    unread = 0;
-    unreadLatest = "";
+  if (unreadIds.size > 0) {
+    unreadIds.clear();
+    unreadInfo = null;
     changed = true;
   }
   if (tempTitle) {
@@ -515,9 +555,9 @@ function onPageVisible(fromVisibility) {
 }
 
 function onSelfTest() {
-  sysNotify("[测试] 题目已解出", "测试类型 · 通知测试 已完成", "solved-test-local");
+  sysNotify("[测试] 题目已解出", "测试类型 · 通知测试 已完成", "local-test");
   clearTimeout(tempTimer);
-  tempTitle = "[测试] [已解出] 通知测试 · CTF 进度板";
+  tempTitle = `[测试] [已解出] 通知测试 · ${DEFAULT_TITLE}`;
   tempTimer = setTimeout(() => {
     tempTitle = "";
     renderTitle();
@@ -525,12 +565,29 @@ function onSelfTest() {
   renderTitle();
 }
 
-async function broadcastTest(challengeId) {
-  if (busy) return;
+/* ---------- 设置面板 ---------- */
+
+function openSettings() {
+  const captain = isCaptain();
+  $("broadcast-block").hidden = !captain;
+  $("admin-block").hidden = !captain;
+  $("set-status").textContent = "";
+  renderPerm();
+  const dialog = $("settings-dialog");
+  if (!dialog.open) dialog.showModal();
+}
+
+function closeSettings() {
+  const dialog = $("settings-dialog");
+  if (dialog.open) dialog.close();
+}
+
+async function onBroadcastTest() {
+  if (busy || !state) return;
   busy = true;
   document.body.classList.add("busy");
   try {
-    const r = await api("POST", "/api/test/broadcast", { challengeId });
+    const r = await api("POST", "/api/test/broadcast", {});
     if (r.status === 200 && r.data) {
       toast(`已向 ${r.data.delivered} 个在线连接发送测试通知`);
     } else {
@@ -542,81 +599,272 @@ async function broadcastTest(challengeId) {
   }
 }
 
-/* ---------- 看板渲染 ---------- */
+/* ---------- 题目列表渲染 ---------- */
 
 function renderBoard() {
-  const board = $("board");
-  board.replaceChildren();
   if (!state) return;
-  const list = Array.isArray(state.challenges) ? state.challenges : [];
+  const board = $("board");
+  const list = [...(state.challenges || [])].sort((a, b) => a.id - b.id);
+  const groups = new Map();
+  let total = 0;
+  for (const ch of list) {
+    const name = ch.category || "未分类";
+    if (!groups.has(name)) groups.set(name, { pending: [], solved: [] });
+    const group = groups.get(name);
+    if (ch.status === "solved") {
+      group.solved.push(ch);
+      total++;
+    } else {
+      group.pending.push(ch);
+    }
+  }
+  $("progress-count").textContent = total + " / " + list.length;
   if (!list.length) {
-    board.append(el("div", { class: "empty", text: isCaptain() ? "暂无题目，可在下方「队长管理」中添加。" : "暂无题目。" }));
+    board.replaceChildren(el("p", { class: "block-empty",
+      text: isCaptain() ? "暂无题目，可在设置中添加。" : "暂无题目。" }));
     return;
   }
-  const groups = new Map();
-  for (const ch of list) {
-    const key = ch.category || "未分类";
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(ch);
+
+  const old = new Map(Array.from(board.children, row => [row.dataset.category, row]));
+  let index = 0;
+  for (const [name, { pending, solved }] of groups) {
+    let row = old.get(name);
+    old.delete(name);
+    if (!row) {
+      row = el("section", { class: "lane", "data-category": name },
+        el("h2", { class: "category", title: name },
+          el("span", { text: name }), el("small")),
+        el("div", { class: "deck", "aria-label": "未解出" }),
+        el("div", { class: "deck finished", "aria-label": "已解出" }));
+    }
+    if (board.children[index] !== row) board.insertBefore(row, board.children[index] || null);
+    index++;
+    row.querySelector("small").textContent = solved.length + " / " + (pending.length + solved.length);
+    solved.sort((a, b) => b.solvedAt - a.solvedAt || b.id - a.id);
+    pending.reverse();
+    const left = row.children[1];
+    if (left.items?.[0]?.id !== pending[0]?.id) left.offset = 0;
+    left.items = pending;
+    const right = row.children[2];
+    if (right.items?.[0]?.id !== solved[0]?.id) right.offset = 0;
+    right.items = solved;
   }
-  for (const [category, items] of groups) {
-    const solvedCount = items.filter((ch) => ch.status === "solved").length;
-    const grid = el("div", { class: "cards" });
-    for (const ch of items) grid.append(renderCard(ch));
-    board.append(el("section", { class: "group" },
-      el("h2", { class: "group-title" },
-        el("span", { class: "group-name", text: category }),
-        el("span", { class: "group-count", text: `${solvedCount} / ${items.length} 已解` })),
-      grid));
-  }
+  for (const row of old.values()) row.remove();
+  layoutBoard();
 }
 
-function renderCard(ch) {
+let categoryPage = 0;
+
+function layoutBoard() {
+  const board = $("board");
+  const lanes = board.querySelectorAll(".lane");
+  const height = board.clientHeight;
+  if (!height || !lanes.length) return;
+  let pager = board.querySelector(".category-pages");
+  if (!pager) {
+    pager = el("nav", { class: "category-pages", "aria-label": "分类分页" },
+      el("button", { type: "button", class: "btn btn-xs", text: "‹ 上一页" }),
+      el("span", { "aria-live": "polite" }),
+      el("button", { type: "button", class: "btn btn-xs", text: "下一页 ›" }));
+    pager.firstChild.onclick = () => changePage(-1);
+    pager.lastChild.onclick = () => changePage(1);
+    board.append(pager);
+  }
+  const narrow = board.clientWidth < 580;
+  const size = 7;
+  const available = height - (lanes.length > size ? 36 : 0);
+  board.style.paddingBottom = lanes.length > size ? "36px" : "0";
+  const pages = Math.ceil(lanes.length / size);
+  categoryPage = Math.min(categoryPage, pages - 1);
+  pager.hidden = pages === 1;
+  pager.firstChild.disabled = categoryPage === 0;
+  pager.lastChild.disabled = categoryPage === pages - 1;
+  pager.children[1].textContent = (categoryPage + 1) + " / " + pages;
+  board.style.setProperty("--lane-height", Math.min(128, Math.floor(available / Math.min(size, lanes.length))) + "px");
+  const width = board.clientWidth - (narrow ? 0 : 78);
+  const slots = Math.max(2, Math.ceil((width + 6) / 202));
+  board.style.setProperty("--slots", slots);
+  lanes.forEach((lane, index) => {
+    lane.hidden = Math.floor(index / size) !== categoryPage;
+    if (lane.hidden) return;
+    const left = lane.children[1];
+    const right = lane.children[2];
+    const count = Math.min(right.items.length, Math.max(Math.floor(slots / 2), slots - left.items.length));
+    const occupied = Math.min(left.items.length, slots - count);
+    paintDeck(left, occupied, 2);
+    paintDeck(right, count, 2 + occupied);
+  });
+}
+
+function changePage(delta) {
+  categoryPage = Math.max(0, categoryPage + delta);
+  layoutBoard();
+}
+
+function paintDeck(deck, capacity, column) {
+  const items = deck.items;
+  deck.hidden = !items.length;
+  if (!items.length) {
+    deck.replaceChildren();
+    return;
+  }
+  deck.style.gridColumn = column + " / span " + capacity;
+  deck.style.setProperty("--visible", capacity);
+  if (!deck.firstChild) {
+    const arrow = () => el("button", { type: "button", class: "deck-arrow" });
+    deck.append(arrow(), el("div", { class: "cards" }), arrow());
+  }
+  const [before, cards, after] = deck.children;
+  const step = () => (cards.clientWidth + 6) / capacity;
+  function syncArrows() {
+    const limit = items.length - capacity;
+    const start = Math.max(0, Math.min(limit, Math.round(cards.scrollLeft / step())));
+    for (const [button, count, left] of [[before, start, true], [after, limit - start, false]]) {
+      if (button.count === count) continue;
+      button.count = count;
+      button.hidden = !count;
+      button.textContent = (left ? "‹ " : "› ") + count;
+      button.setAttribute("aria-label", (left ? "左" : "右") + "侧还有 " + count + " 道题");
+    }
+  }
+  function move(direction) {
+    cards.scrollBy({
+      left: direction * Math.max(1, Math.round(capacity * 0.8)) * step(),
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
+  before.onclick = () => move(-1);
+  after.onclick = () => move(1);
+  cards.onscroll = syncArrows;
+  const old = new Map(Array.from(cards.children, card => [card.dataset.id, card]));
+  items.forEach((ch, index) => {
+    const id = String(ch.id);
+    let card = old.get(id);
+    old.delete(id);
+    const signature = JSON.stringify([state.me?.role, state.me?.name, ch]);
+    if (card?.signature !== signature) {
+      const next = renderRow(ch);
+      next.signature = signature;
+      if (card) card.replaceWith(next);
+      card = next;
+    }
+    if (cards.children[index] !== card) cards.insertBefore(card, cards.children[index] || null);
+  });
+  for (const card of old.values()) card.remove();
+  if (deck.offset === 0) cards.scrollLeft = 0;
+  deck.offset = null;
+  requestAnimationFrame(syncArrows);
+}
+
+new ResizeObserver(layoutBoard).observe($("board"));
+
+function renderRow(ch) {
   const me = (state && state.me) || {};
   const captain = me.role === "captain";
   const claims = Array.isArray(ch.claims) ? ch.claims : [];
-  const claimedByMe = claims.includes(me.name);
+  const solvingByMe = claims.includes(me.name);
   const solved = ch.status === "solved";
-  const cls = "card" + (solved ? " is-solved" : ch.status === "solving" ? " is-solving" : "");
-  const card = el("article", { class: cls, "data-id": ch.id });
+  const cls = "item" + (solved ? " is-solved" : ch.status === "solving" ? " is-solving" : "");
+  const row = el("article", { class: cls, "data-id": ch.id });
+  const titleText = ch.title || "（无标题）";
 
-  card.append(el("div", { class: "card-head" },
-    el("h3", { class: "card-title", text: ch.title || "（无标题）" }),
-    el("div", { class: "badges" },
-      el("span", { class: "badge badge-cat", text: ch.category || "未分类" }),
-      el("span", { class: "badge status-" + ch.status, text: STATUS_TEXT[ch.status] || ch.status }))));
-
+  row.append(el("div", { class: "item-top", text: titleText, title: titleText }));
+  const meta = el("div", { class: "item-meta" });
   if (solved) {
-    card.append(el("p", { class: "card-solved", text: `解出：${ch.solvedBy || "未知"} · ${formatTime(ch.solvedAt)}` }));
+    meta.textContent = "已解出";
+    meta.title = (ch.solvedBy || "未知") + " · " + formatTime(ch.solvedAt);
   } else if (claims.length) {
-    card.append(el("p", { class: "card-claims", text: `认领人：${claims.join("、")}` }));
+    for (const name of claims) {
+      meta.append(el("span", { class: name === me.name ? "me-name" : "member-name",
+        text: name, title: name }));
+    }
   } else {
-    card.append(el("p", { class: "card-claims muted", text: "尚未有人认领" }));
+    meta.textContent = "未开始";
   }
+  row.append(meta);
 
-  const actions = el("div", { class: "card-actions" });
+  const actions = el("span", { class: "item-actions" });
   const button = (action, label, extra) =>
-    el("button", { type: "button", class: "btn btn-sm " + (extra || ""), "data-action": action, "data-id": ch.id, text: label });
+    el("button", { type: "button", class: "btn btn-xs " + (extra || ""), "data-action": action, "data-id": ch.id, text: label });
 
   if (solved) {
-    if (captain || ch.solvedBy === me.name) actions.append(button("reopen", "重新打开"));
+    if (captain || ch.solvedBy === me.name) actions.append(button("reopen", "还原"));
+  } else if (solvingByMe) {
+    actions.append(button("solve", "标记已解", "btn-ok"));
+    actions.append(button("release", "退出解题"));
   } else {
-    if (!claimedByMe) actions.append(button("claim", "认领", "btn-primary"));
-    if (claimedByMe || captain) actions.append(button("solve", "标记已解", "btn-ok"));
-    if (claimedByMe) actions.append(button("release", "释放"));
-    if (captain && ch.source === "manual") {
-      actions.append(button("edit", "编辑"));
-      actions.append(button("delete", "删除", "btn-danger"));
-    }
+    actions.append(button("claim", "我来解", "btn-primary"));
+    if (captain) actions.append(button("solve", "标记已解", "btn-ok"));
   }
-  if (captain) actions.append(button("test", "测试通知"));
-  if (actions.childNodes.length) card.append(actions);
-  return card;
+  row.append(actions);
+  return row;
+}
+
+const expandedCategories = new Set();
+
+function renderManager() {
+  const manager = $("manager");
+  const list = $("managed-list");
+  if (!isCaptain() || !manager.open) {
+    list.replaceChildren();
+    return;
+  }
+  const query = $("challenge-search").value.trim().toLowerCase();
+  const groups = new Map();
+  let count = 0;
+  for (const ch of state.challenges || []) {
+    const category = ch.category || "未分类";
+    if (!(category + " " + ch.title).toLowerCase().includes(query)) continue;
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(ch);
+    count++;
+  }
+  $("managed-count").textContent = count + " 题";
+  const content = document.createDocumentFragment();
+  if (!count) {
+    content.append(el("p", { class: "muted", text: query ? "没有匹配的题目" : "暂无题目" }));
+  }
+  for (const [category, items] of groups) {
+    const group = el("details", { class: "managed-category" },
+      el("summary", {}, el("span", { text: category }), el("small", { text: items.length + " 题" })));
+    content.append(group);
+    group.open = Boolean(query) || expandedCategories.has(category);
+    group.ontoggle = () => {
+      if (!group.isConnected) return;
+      if (!query) {
+        if (group.open) expandedCategories.add(category);
+        else expandedCategories.delete(category);
+      }
+      if (group.open && group.childElementCount === 1) renderManagedRows(group, items);
+      if (!group.open) group.replaceChildren(group.firstElementChild);
+    };
+    if (group.open) renderManagedRows(group, items);
+  }
+  list.replaceChildren(content);
+}
+
+function renderManagedRows(group, items) {
+  for (const ch of items) {
+    const row = el("div", { class: "managed-row" }, el("span", { text: ch.title }));
+    if (ch.source === "manual" && ch.status !== "solved") {
+      for (const [action, label] of [["edit", "编辑"], ["delete", "删除"]]) {
+        row.append(el("button", {
+          type: "button", class: "btn btn-xs" + (action === "delete" ? " btn-danger" : ""),
+          "data-action": action, "data-id": ch.id, "aria-label": label + " " + ch.title, text: label,
+        }));
+      }
+    } else {
+      row.append(el("small", { text: ch.status === "solved" ? "已解出" : "外部导入" }));
+    }
+    group.append(row);
+  }
 }
 
 function renderAdmin() {
+  $("managed-count").textContent = (state?.challenges?.length || 0) + " 题";
+  renderManager();
   const captain = isCaptain();
-  $("admin").hidden = !captain;
+  $("admin-block").hidden = !captain;
   const list = $("member-list");
   list.replaceChildren();
   if (!captain) return;
@@ -654,7 +902,6 @@ function onBoardClick(e) {
   else if (action === "reopen") mutate("POST", `${path}/reopen`);
   else if (action === "edit") openEdit(ch);
   else if (action === "delete") deleteChallenge(ch);
-  else if (action === "test") broadcastTest(ch.id);
 }
 
 function openEdit(ch) {
@@ -706,10 +953,36 @@ async function onAddSubmit(e) {
 }
 
 function bindEvents() {
+  $("manager").addEventListener("toggle", renderManager);
+  $("challenge-search").addEventListener("input", () => {
+    $("managed-list").scrollTop = 0;
+    renderManager();
+  });
+  $("managed-list").addEventListener("click", event => {
+    const button = event.target.closest("button[data-action]");
+    if (!button || !isCaptain()) return;
+    const ch = findChallenge(Number(button.dataset.id));
+    if (!ch || ch.source !== "manual" || ch.status === "solved") return;
+    if (button.dataset.action === "edit") openEdit(ch);
+    if (button.dataset.action === "delete") deleteChallenge(ch);
+  });
+  $("settings-dialog").addEventListener("close", () => {
+    expandedCategories.clear();
+    $("manager").open = false;
+    $("challenge-search").value = "";
+    $("managed-list").replaceChildren();
+    $("managed-count").textContent = (state?.challenges?.length || 0) + " 题";
+  });
   $("gate-retry").addEventListener("click", () => location.reload());
+  $("settings-btn").addEventListener("click", openSettings);
+  $("settings-close").addEventListener("click", closeSettings);
+  $("settings-dialog").addEventListener("close", () => {
+    if (sessionActive) $("settings-btn").focus();
+  });
   $("logout").addEventListener("click", onLogout);
   $("perm-btn").addEventListener("click", requestPerm);
   $("test-self").addEventListener("click", onSelfTest);
+  $("test-broadcast").addEventListener("click", onBroadcastTest);
   $("board").addEventListener("click", onBoardClick);
   $("add-form").addEventListener("submit", onAddSubmit);
   $("edit-form").addEventListener("submit", onEditSubmit);

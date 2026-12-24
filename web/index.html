@@ -23,50 +23,25 @@
 <div id="app" hidden>
   <header class="topbar">
     <div class="brand">
+      <img src="favicon.svg" width="24" height="24" alt="">
       <span class="brand-name">CTF 进度板</span>
+      <span id="progress-count" aria-label="已解出题数与总题数"></span>
       <span id="conn" class="conn" data-state="connecting"><i class="dot"></i><span id="conn-text">连接中…</span></span>
     </div>
     <div class="userbox">
       <span id="user-name" class="user-name"></span>
       <span id="user-role" class="role"></span>
-      <button id="logout" class="btn btn-ghost" type="button">退出</button>
+      <button id="settings-btn" class="btn btn-sm" type="button" aria-haspopup="dialog">设置</button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="panel notice-panel" aria-label="通知设置">
-      <div class="row wrap-row">
-        <div class="perm">
-          <span class="label">系统通知</span>
-          <span id="perm-text" class="perm-text"></span>
-          <button id="perm-btn" class="btn btn-primary" type="button" hidden>开启通知</button>
-        </div>
-        <button id="test-self" class="btn" type="button">给自己发测试通知</button>
-      </div>
-    </section>
+  <main class="workspace">
+    <div id="board" class="board-col" aria-label="题目分类"></div>
 
-    <section id="board" class="board" aria-label="题目看板"></section>
-
-    <details id="admin" class="panel admin" hidden>
-      <summary>队长管理</summary>
-      <form id="add-form" class="add-form" autocomplete="off">
-        <h3 class="sub-title">新增题目</h3>
-        <div class="row wrap-row">
-          <input id="add-category" type="text" placeholder="分类，例如 Web" aria-label="分类">
-          <input id="add-title" type="text" placeholder="题目名称" aria-label="题目名称">
-          <button class="btn btn-primary" type="submit">添加</button>
-        </div>
-      </form>
-      <div class="members">
-        <h3 class="sub-title">成员列表</h3>
-        <ul id="member-list" class="member-list"></ul>
-      </div>
-    </details>
-
-    <section class="panel activity" aria-label="最近动态">
+    <aside class="panel activity" aria-label="最近动态">
       <h2 class="panel-title">最近动态</h2>
       <ol id="activity" class="activity-list"></ol>
-    </section>
+    </aside>
   </main>
 </div>
 
@@ -84,6 +59,50 @@
       <button class="btn btn-primary" type="submit">保存</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="settings-title">
+  <div class="settings-head">
+    <h2 id="settings-title" class="dialog-title">设置</h2>
+    <button id="settings-close" class="btn btn-ghost btn-sm" type="button">关闭</button>
+  </div>
+  <section class="set-block" aria-label="通知权限">
+    <h3 class="set-title">通知权限</h3>
+    <div class="set-row">
+      <span id="perm-text" class="perm-text"></span>
+      <button id="perm-btn" class="btn btn-primary btn-sm" type="button" hidden>开启通知</button>
+    </div>
+    <div class="set-row">
+      <button id="test-self" class="btn btn-sm" type="button">给自己发测试通知</button>
+    </div>
+  </section>
+  <section id="broadcast-block" class="set-block" aria-label="广播测试" hidden>
+    <h3 class="set-title">广播测试</h3>
+    <div class="set-row">
+      <button id="test-broadcast" class="btn btn-primary btn-sm" type="button">发送测试通知</button>
+    </div>
+    <p class="hint">向所有在线成员推送一条测试解出通知（测试 / 通知测试），不计入未读。</p>
+  </section>
+  <section id="admin-block" class="set-block" aria-label="队长管理" hidden>
+    <details id="manager">
+      <summary>题目管理 <span id="managed-count"></span></summary>
+      <form id="add-form" class="add-form" autocomplete="off">
+        <div class="row wrap-row">
+          <input id="add-category" type="text" placeholder="分类，例如 Web" aria-label="分类">
+          <input id="add-title" type="text" placeholder="题目名称" aria-label="题目名称">
+          <button class="btn btn-primary btn-sm" type="submit">添加</button>
+        </div>
+      </form>
+      <input type="search" id="challenge-search" aria-label="搜索题名或分类" placeholder="搜索题名或分类" autocomplete="off">
+      <div id="managed-list"></div>
+    </details>
+    <h3 class="set-title set-title-gap">成员列表</h3>
+    <ul id="member-list" class="member-list"></ul>
+  </section>
+  <section class="set-block" aria-label="账号">
+    <button id="logout" class="btn btn-sm btn-danger" type="button">退出登录</button>
+  </section>
+  <p id="set-status" class="set-status" role="status" aria-live="polite"></p>
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
