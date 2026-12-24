@@ -2,6 +2,32 @@
 
 单二进制 Go 服务，内嵌前端静态资源，使用纯 Go SQLite 驱动 `modernc.org/sqlite`，无需 CGO。服务提供成员令牌登录、题目认领与解题状态、外部题目文件同步、SSE 实时事件推送。
 
+## 看板使用
+
+成员通过专属链接进入看板。每行对应一种题型，每页最多显示七种题型。题目从左侧依次排列，未解题按新增顺序倒序显示，已解题按解出时间倒序显示。两组题目分别支持横向平滑滚动，箭头提示可滚动方向。
+
+- 成员可认领题目、取消认领、标记已解或还原本人解出的题目。多人可同时认领同一道题。
+- 队长可在设置中管理题目，指定或更正解题人，以及还原已解题目。界面仅允许编辑和删除未解的手动题。接口增量导入的题目属于手动题，外部文件同步的题目由源文件维护。
+- 右栏上方显示最近动态，下方显示个人战绩。个人战绩默认按解出时间倒序排列，也可按题型分组。两部分独立滚动。个人战绩复用当前快照中的题目数据，切换排序无需请求服务器。
+- 解出和还原分别以绿色和橙色背景提示，题目卡片与动态同步闪动五秒。页面处于后台时，待显示的提示按题目合并，每题保留最新状态，最多保留 100 题。返回页面后显示提示。
+- 系统通知依赖浏览器授权。浏览器已阻止通知时，可在站点权限中重新允许通知。队长在成员列表中可分别查看在线状态和通知提醒。
+
+## 架构与数据流
+
+当前一个服务实例管理一场比赛。`main.go` 负责启动服务，`static.go` 提供内嵌网页，`team.go` 同步成员，`auth.go` 校验身份。`import.go` 处理接口增量导入，`problems.go` 处理外部文件同步。两种导入方式对缺失题目的处理不同，详见下文。
+
+SQLite 使用 WAL 模式。`db.go` 管理以下数据表。
+
+| 表 | 用途 |
+| --- | --- |
+| `users` | 保存成员身份、角色、启用状态和令牌摘要 |
+| `challenges` | 保存题型、题名、来源、归档状态、解题人及解出时间 |
+| `claims` | 关联题目与认领成员 |
+| `events` | 按事件 ID 记录变更，供动态展示与断线补发使用 |
+| `meta` | 保存版本、会话签名密钥及比赛和队伍名称等元数据 |
+
+`api.go` 在写事务中校验版本并更新比赛数据。事务提交后通过 `sse.go` 广播事件。浏览器通过事件获知变更，再从状态接口获取快照。版本号用于并发写入校验，事件 ID 用于断线续传，两者用途不同。
+
 ## 构建
 
 ```sh
@@ -49,7 +75,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o ctf-notify-linux-amd64 .
 ./ctf-notify -config config.json -rotate-token 李四
 ```
 
-轮换后旧令牌立即失效，新链接追加到 `links.txt` 并输出到标准输出。
+轮换后旧令牌无法再次登录，新链接追加到 `links.txt` 并输出到标准输出。请限制链接文件和日志的访问权限。当前版本的签名会话有效期为 30 天，签名绑定成员 ID 和过期时间。单独轮换令牌不会撤销已签发的 Cookie 或断开现有 SSE 连接。
 
 ## 通过接口增量导入题目
 
@@ -95,7 +121,7 @@ cp problems.example.json problems.json
 ### 状态与变更
 
 - `GET /api/state`：返回完整快照，响应头 `ETag: "v<version>"`；`If-None-Match` 命中时返回 304。
-- 变更接口的请求体均须包含 `baseVersion`，与当前版本不符时返回 409 `{"error":"version_conflict","state":<快照>}`。
+- 除增量导入外，题目变更请求体均须包含 `baseVersion`，与当前版本不符时返回 409 `{"error":"version_conflict","state":<快照>}`。
 - `POST /api/challenges`（队长）：新建手动题，返回 201。
 - `PATCH /api/challenges/{id}`（队长）：编辑手动题。
 - `DELETE /api/challenges/{id}`（队长）：删除手动题。
@@ -104,7 +130,17 @@ cp problems.example.json problems.json
 - `POST /api/challenges/{id}/reopen`：队长或解题人本人恢复未解。
 - `POST /api/test/broadcast`（队长）：无需请求体，向所有在线 SSE 连接推送固定内容的测试已解事件（`type` 为 `solved`、`test` 为 `true`、`id` 为 0、`challengeId` 为 0、`category` 为 `测试`、`title` 为 `通知测试`、`by` 为空串），不写入事件表、不改变版本号，返回 `{"delivered":n}`。
 
+### 请求与响应示例
+
+创建和编辑题目时提交 `{"baseVersion":12,"category":"Web","title":"Example"}`。删除、认领、取消认领、自行标记已解和还原时提交 `{"baseVersion":12}`。普通题目变更成功后返回更新后的版本，如 `{"version":13}`。遇到版本冲突时，先根据响应中的快照核对当前状态，再决定是否重新提交。
+
+队长可向 `POST /api/challenges/{id}/solve` 提交 `{"baseVersion":12,"solver":"Alice"}`。成员名须对应启用的成员。对已解题目指定另一名成员可更正归属，原解出时间保持不变。解出事件的 `by` 为指定解题人，还原事件的 `by` 为实际操作人。
+
+状态快照包含 `contestName`、`teamName`、`me`、`version`、`lastEventId`、`challenges` 和 `recent`。队长还可获取 `members`，其中 `active` 表示成员是否启用。每道题包含 `id`、`category`、`title`、`source`、`status`、`claims`、`solvedBy` 和 `solvedAt`。`recent` 按事件 ID 倒序返回最近 20 条解出或还原记录。
+
 ### 事件流
+
+浏览器通过 `GET /api/events?notify=granted` 等请求报告通知权限。队长连接收到名为 `presence` 的事件。服务端按成员合并多个连接，只要存在有效连接即显示在线。仅当所有在线连接均明确未获授权时显示通知提醒。网络异常时，离线状态可能延迟至服务端检测到断开后更新。
 
 `GET /api/events` 为 SSE 接口，Cookie 鉴权。请求头带 `Last-Event-ID` 时先补发更大 id 的历史事件，再进入实时推送；每 25 秒发送一次心跳。普通事件带 `id:` 行，测试推送事件不带 `id:` 行且 `data` 中 `id` 为 0、`test` 为 `true`。事件格式：
 
@@ -117,6 +153,14 @@ data: {"id":13,"type":"solved","challengeId":3,"category":"Web","title":"Ez SQLi
 
 - `GET /healthz`：返回 `ok`。
 - 其他路径返回内嵌的 `web/` 静态资源，未知路径回退到 `index.html`。
+
+## 验证、部署与迁移
+
+1. 在项目根目录运行 `go test ./...` 和 `node --check web/app.js`，检查后端行为与前端语法。下方写入示例适用于独立测试库。
+2. 按构建章节生成二进制文件。前端资源随程序编译，修改网页后也需重新构建并重启服务。反向代理应允许 SSE 持续传输并关闭事件流缓冲。
+3. 迁移同版本实例时，先停止源服务，再完整复制数据目录、服务配置、成员文件和外部题目文件。完整复制可保留 WAL 中的事务、成员身份、历史事件和签名密钥。限制备份访问权限。
+4. 在目标环境核对路径和公开地址，尤其注意启动时的成员同步和外部题目归档规则。使用副本启动，检查 `/healthz`、登录、比赛名称、题目数量及最近动态。核验完成前保留原目录和原程序，以便回退。
+5. 题目 JSON 仅用于导入题目，无法恢复认领、解题记录和会话。当前版本尚无跨版本配置转换工具。
 
 ## curl 验证示例
 
@@ -134,14 +178,14 @@ curl -s -b /tmp/cap.jar -D - $BASE/api/state
 curl -s -b /tmp/cap.jar -H 'Content-Type: application/json' \
   -d '{"baseVersion":0,"category":"Web","title":"Ez SQLi"}' $BASE/api/challenges
 
-# 认领、解出、重开
-curl -s -b /tmp/mem.jar -H 'Content-Type: application/json' \
+# 认领和解出（将 3 替换为快照中的实际题目 ID，并使用最新版本号）
+curl -s -b /tmp/cap.jar -H 'Content-Type: application/json' \
   -d '{"baseVersion":1}' $BASE/api/challenges/3/claim
-curl -s -b /tmp/mem.jar -H 'Content-Type: application/json' \
+curl -s -b /tmp/cap.jar -H 'Content-Type: application/json' \
   -d '{"baseVersion":2}' $BASE/api/challenges/3/solve
 
 # 订阅事件流（另开终端）
-curl -N -b /tmp/mem.jar -H 'Last-Event-ID: 0' $BASE/api/events
+curl -N -b /tmp/cap.jar -H 'Last-Event-ID: 0' $BASE/api/events
 
 # 测试广播
 curl -s -b /tmp/cap.jar -X POST $BASE/api/test/broadcast
