@@ -964,7 +964,30 @@ function renderManager() {
 function renderManagedRows(group, items) {
   for (const ch of items) {
     const row = el("div", { class: "managed-row" }, el("span", { text: ch.title }));
-    if (ch.source === "manual" && ch.status !== "solved") {
+    const solved = ch.status === "solved";
+    const select = el("select", { "aria-label": ch.title + " 的解题人" });
+    if (!solved) select.add(new Option("选择成员", ""));
+    for (const member of state.members) {
+      if (!member.active && member.name !== ch.solvedBy) continue;
+      const option = new Option(member.name, member.name);
+      option.disabled = !member.active;
+      select.add(option);
+    }
+    select.value = solved ? ch.solvedBy : "";
+    const save = el("button", {
+      type: "button", class: "btn btn-xs btn-ok", "data-action": "assign",
+      "data-id": ch.id, text: solved ? "更正" : "标记已解", disabled: true,
+    });
+    select.onchange = () => {
+      save.disabled = !select.value || select.value === ch.solvedBy;
+    };
+    row.append(select, save);
+    if (solved) {
+      row.append(el("button", {
+        type: "button", class: "btn btn-xs", "data-action": "reopen",
+        "data-id": ch.id, text: "还原",
+      }));
+    } else if (ch.source === "manual") {
       for (const [action, label] of [["edit", "编辑"], ["delete", "删除"]]) {
         row.append(el("button", {
           type: "button", class: "btn btn-xs" + (action === "delete" ? " btn-danger" : ""),
@@ -972,7 +995,7 @@ function renderManagedRows(group, items) {
         }));
       }
     } else {
-      row.append(el("small", { text: ch.status === "solved" ? "已解出" : "外部导入" }));
+      row.append(el("small", { text: "外部导入" }));
     }
     group.append(row);
   }
@@ -1093,7 +1116,18 @@ function bindEvents() {
     const button = event.target.closest("button[data-action]");
     if (!button || !isCaptain()) return;
     const ch = findChallenge(Number(button.dataset.id));
-    if (!ch || ch.source !== "manual" || ch.status === "solved") return;
+    if (!ch) return;
+    const path = "/api/challenges/" + encodeURIComponent(ch.id);
+    if (button.dataset.action === "assign") {
+      const solver = button.closest(".managed-row").querySelector("select").value;
+      if (solver && solver !== ch.solvedBy) mutate("POST", path + "/solve", { solver });
+      return;
+    }
+    if (button.dataset.action === "reopen" && ch.status === "solved") {
+      mutate("POST", path + "/reopen");
+      return;
+    }
+    if (ch.source !== "manual" || ch.status === "solved") return;
     if (button.dataset.action === "edit") openEdit(ch);
     if (button.dataset.action === "delete") deleteChallenge(ch);
   });

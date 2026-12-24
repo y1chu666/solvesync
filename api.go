@@ -27,6 +27,7 @@ type apiError struct {
 }
 
 type mutation struct {
+	actor       string
 	httpStatus  int
 	eventType   string
 	challengeID int64
@@ -100,7 +101,11 @@ func (s *Server) runMutation(w http.ResponseWriter, r *http.Request, viewer *Use
 		if err != nil {
 			return err
 		}
-		evt, err := insertEvent(ctx, conn, res.eventType, res.challengeID, viewer.Name, res.category, res.title, time.Now().Unix())
+		actor := res.actor
+		if actor == "" {
+			actor = viewer.Name
+		}
+		evt, err := insertEvent(ctx, conn, res.eventType, res.challengeID, actor, res.category, res.title, time.Now().Unix())
 		if err != nil {
 			return err
 		}
@@ -498,7 +503,10 @@ func (s *Server) handleRelease(w http.ResponseWriter, r *http.Request, viewer *U
 }
 
 func (s *Server) handleSolve(w http.ResponseWriter, r *http.Request, viewer *User, id int64) {
-	var body versionedBody
+	var body struct {
+		versionedBody
+		Solver *string
+	}
 	if aerr := decodeBody(w, r, &body); aerr != nil {
 		writeError(w, aerr.status, aerr.code)
 		return
@@ -508,7 +516,20 @@ func (s *Server) handleSolve(w http.ResponseWriter, r *http.Request, viewer *Use
 		if err != nil || aerr != nil {
 			return mutation{}, aerr, err
 		}
-		if c.SolvedBy != 0 {
+		solver := *viewer
+		if body.Solver != nil {
+			if viewer.Role != "captain" {
+				return mutation{}, &apiError{status: http.StatusForbidden, code: "forbidden"}, nil
+			}
+			err = conn.QueryRowContext(ctx, "SELECT id,name FROM users WHERE active=1 AND name=?", *body.Solver).Scan(&solver.ID, &solver.Name)
+			if errors.Is(err, sql.ErrNoRows) {
+				return mutation{}, &apiError{status: http.StatusBadRequest, code: "bad_request"}, nil
+			}
+			if err != nil {
+				return mutation{}, nil, err
+			}
+		}
+		if c.SolvedBy != 0 && (body.Solver == nil || c.SolvedBy == solver.ID) {
 			return mutation{}, &apiError{status: http.StatusBadRequest, code: "solved"}, nil
 		}
 		if viewer.Role != "captain" {
@@ -523,13 +544,13 @@ func (s *Server) handleSolve(w http.ResponseWriter, r *http.Request, viewer *Use
 		}
 		now := time.Now().Unix()
 		if _, err := conn.ExecContext(ctx,
-			"UPDATE challenges SET solved_by=?, solved_at=?, updated_at=? WHERE id=?", viewer.ID, now, now, id); err != nil {
+			"UPDATE challenges SET solved_by=?, solved_at=CASE WHEN solved_by IS NULL THEN ? ELSE solved_at END, updated_at=? WHERE id=?", solver.ID, now, now, id); err != nil {
 			return mutation{}, nil, err
 		}
 		if _, err := conn.ExecContext(ctx, "DELETE FROM claims WHERE challenge_id=?", id); err != nil {
 			return mutation{}, nil, err
 		}
-		return mutation{httpStatus: http.StatusOK, eventType: "solved", challengeID: id, category: c.Category, title: c.Title}, nil, nil
+		return mutation{httpStatus: http.StatusOK, eventType: "solved", actor: solver.Name, challengeID: id, category: c.Category, title: c.Title}, nil, nil
 	})
 }
 
@@ -544,7 +565,10 @@ func (s *Server) handleReopen(w http.ResponseWriter, r *http.Request, viewer *Us
 		if err != nil || aerr != nil {
 			return mutation{}, aerr, err
 		}
-		if viewer.Role != "captain" && (c.SolvedBy == 0 || c.SolvedBy != viewer.ID) {
+		if c.SolvedBy == 0 {
+			return mutation{}, &apiError{status: http.StatusBadRequest, code: "bad_request"}, nil
+		}
+		if viewer.Role != "captain" && c.SolvedBy != viewer.ID {
 			return mutation{}, &apiError{status: http.StatusForbidden, code: "forbidden"}, nil
 		}
 		if _, err := conn.ExecContext(ctx,
