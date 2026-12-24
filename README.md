@@ -51,6 +51,16 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o ctf-notify-linux-amd64 .
 
 轮换后旧令牌立即失效，新链接追加到 `links.txt` 并输出到标准输出。
 
+## 通过接口增量导入题目
+
+队长登录后携带会话 Cookie，向 `POST /api/challenges/import` 提交 JSON（最多 1 MiB），无需 baseVersion。
+
+```json
+{"contestName":"Example CTF","teamName":"Example Team","problems":[{"category":"Web","title":"Welcome"}]}
+```
+
+支持直接提交旧版题目数组。名称省略时保留原值，使用空数组可仅更新名称。各名称、题型和题名去除首尾空白后须为 1 至 100 个字符。按题型和题名精确去重，重复项（含已归档题目）跳过，缺失题目保留。新增题目来源为 manual。整批校验通过后写入，有变化时广播一次更新。返回示例为 `{"added":1,"skipped":0,"version":2}`。看板从 `GET /api/state` 读取比赛名称与队名。
+
 ## 外部题目导入
 
 `problems.json` 格式（示例见 `problems.example.json`）：

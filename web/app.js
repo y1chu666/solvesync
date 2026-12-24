@@ -619,6 +619,9 @@ async function onBroadcastTest() {
 
 function renderBoard() {
   if (!state) return;
+  const brand = document.querySelector(".brand-name");
+  brand.textContent = [state.contestName, state.teamName].filter(Boolean).join(" · ") || "CTF 进度板";
+  brand.title = brand.textContent;
   const board = $("board");
   const list = [...(state.challenges || [])].sort((a, b) => a.id - b.id);
   const groups = new Map();

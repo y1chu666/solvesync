@@ -235,6 +235,8 @@ type ChallengeState struct {
 }
 
 type State struct {
+	ContestName string           `json:"contestName"`
+	TeamName    string           `json:"teamName"`
 	Recent      []Event          `json:"recent"`
 	Version     int64            `json:"version"`
 	LastEventID int64            `json:"lastEventId"`
@@ -244,6 +246,15 @@ type State struct {
 }
 
 func buildState(ctx context.Context, q querier, viewer *User) (State, error) {
+	st, err := buildBoardState(ctx, q, viewer)
+	if err != nil {
+		return State{}, err
+	}
+	err = q.QueryRowContext(ctx, "SELECT COALESCE(MAX(CASE WHEN key='contestName' THEN value END),''), COALESCE(MAX(CASE WHEN key='teamName' THEN value END),'') FROM meta WHERE key IN ('contestName','teamName')").Scan(&st.ContestName, &st.TeamName)
+	return st, err
+}
+
+func buildBoardState(ctx context.Context, q querier, viewer *User) (State, error) {
 	ver, err := getVersion(ctx, q)
 	if err != nil {
 		return State{}, err

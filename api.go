@@ -203,6 +203,8 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		ev := Event{Type: "solved", ChallengeID: 0, Category: "测试", Title: "通知测试", By: "", At: time.Now().Unix(), Test: true}
 		delivered := s.hub.Broadcast(ev)
 		writeJSON(w, http.StatusOK, map[string]int{"delivered": delivered})
+	case "/api/challenges/import":
+		s.handleImport(w, r, viewer)
 	case "/api/challenges":
 		if r.Method != http.MethodPost {
 			s.methodNotAllowed(w)
