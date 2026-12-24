@@ -37,7 +37,7 @@ func newPortal(base *Server) (*portal, error) {
 		return nil, err
 	}
 	_, err = a.db.Exec(`CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,owner TEXT,title TEXT,team TEXT,start INTEGER,finish INTEGER,raw BLOB);
- INSERT OR IGNORE INTO games VALUES('original','root','原有比赛','',0,0,'{}')`)
+ INSERT OR IGNORE INTO games SELECT 'original','root',COALESCE(NULLIF((SELECT value FROM meta WHERE key='contestName'),''),'原有比赛'),COALESCE((SELECT value FROM meta WHERE key='teamName'),''),0,0,'{}' WHERE NOT EXISTS(SELECT 1 FROM meta WHERE key='originalState' AND value='deleted')`)
 	if err == nil {
 		if raw, e := os.ReadFile(base.cfg.TeamFile); e == nil {
 			_, err = a.db.Exec("UPDATE games SET raw=? WHERE id='original' AND raw='{}'", raw)
@@ -113,6 +113,17 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.URL.Path = "/" + tail
 		s.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), gameKey{}, id)))
 		return
+	}
+	if strings.HasPrefix(path, "/api/") {
+		g, err := p.lookup("original")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if g.finished() && r.Method != "GET" && path != "/api/login" && path != "/api/logout" {
+			writeError(w, 403, "finished")
+			return
+		}
 	}
 	p.base.ServeHTTP(w, r)
 }
@@ -302,6 +313,19 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 403, "无比赛管理权限")
 			return
 		}
+		if b.Action == "delete" {
+			if b.Confirm != g.Title || p.remove(g) != nil {
+				writeError(w, 400, "比赛名称不匹配或删除失败")
+				return
+			}
+			audit(g.ID)
+			writeJSON(w, 200, true)
+			return
+		}
+		if g.finished() && b.Action != "detail" && b.Action != "export" {
+			writeError(w, 403, "已结束的比赛仅允许查看、导出或删除")
+			return
+		}
 		if b.Action == "export" {
 			var raw []byte
 			if p.db.QueryRow("SELECT raw FROM games WHERE id=?", g.ID).Scan(&raw) != nil {
@@ -327,6 +351,15 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			writeJSON(w, 200, state)
+			return
+		case "edit":
+			links, err := p.edit(r.Context(), s, g, b)
+			if err != nil {
+				fail()
+				return
+			}
+			audit(g.ID)
+			writeJSON(w, 200, links)
 			return
 		case "rotate":
 			if _, ok := p.check(r, actor, b.Password); !ok {

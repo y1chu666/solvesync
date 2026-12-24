@@ -30,7 +30,9 @@ func main() {
 	}
 
 	baseCtx := context.Background()
-	syncTeam(baseCtx, store, cfg)
+	if !store.originalManaged() {
+		syncTeam(baseCtx, store, cfg)
+	}
 
 	if *rotate != "" {
 		if err := rotateToken(baseCtx, store, cfg, *rotate); err != nil {

@@ -145,6 +145,12 @@ type problemWatcher struct {
 }
 
 func (w *problemWatcher) Check(ctx context.Context) {
+	if w.store.originalManaged() {
+		var end int64
+		if w.store.db.QueryRow("SELECT finish FROM games WHERE id='original'").Scan(&end) != nil || end > 0 && time.Now().Unix() >= end {
+			return
+		}
+	}
 	info, err := os.Stat(w.path)
 	if err != nil {
 		w.mu.Lock()

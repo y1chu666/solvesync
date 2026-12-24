@@ -69,9 +69,17 @@ func TestPortalLifecycle(t *testing.T) {
 	login := loginBody{Token: token}
 	cookie := call(prefix+"api/login", login, nil, 200).Result().Cookies()[0]
 	call(prefix+"api/me", nil, cookie, 200)
+	call(api, request{Action: "rename", Current: pass, Name: "newname"}, user, 200)
+	call(api, request{Action: "detail", ID: id}, user, 200)
+	edit := request{Action: "edit", ID: id, Title: "B", Team: "new", Captain: "C", Members: []string{"D"}, End: time.Now().Unix() + 5000}
+	call(api, edit, user, 200)
 	call(api, request{Action: "rotate", Name: "C", ID: id, Password: pass}, user, 200)
 	call(prefix+"api/me", nil, cookie, 401)
 	call(prefix+"api/login", login, nil, 401)
+	edit.Captain = "D"
+	edit.Members = nil
+	call(api, edit, user, 200)
+	call(api, request{Action: "rotate", ID: id, Name: "C", Password: pass}, user, 400)
 	if _, err := p.db.Exec("UPDATE games SET raw='broken',finish=1 WHERE id=?", id); err != nil {
 		t.Fatal(err)
 	}
@@ -79,6 +87,12 @@ func TestPortalLifecycle(t *testing.T) {
 	if call(api, request{Action: "export", ID: id}, root, 200).Body.String() != "broken" {
 		t.Fatal("raw export")
 	}
-	call(api, request{Action: "disable", Name: "alice"}, root, 200)
+	call(api, edit, user, 403)
+	call(api, request{Action: "rotate", ID: id, Name: "D", Password: pass}, user, 403)
+	call(api, request{Action: "delete", ID: id, Confirm: "wrong"}, user, 400)
+	call(api, request{Action: "delete", ID: id, Confirm: "B"}, user, 200)
+	call(prefix+"api/me", nil, cookie, 404)
+	call(api, request{Action: "selfPassword", Current: pass, Password: pass + "!"}, user, 200)
+	call(api, request{Action: "disable", Name: "newname"}, root, 200)
 	call(api, request{Action: "list"}, user, 401)
 }
