@@ -499,19 +499,35 @@ function renderPerm() {
     text.textContent = "已开启";
     btn.hidden = true;
   } else if (permission === "denied") {
-    text.textContent = "已被拒绝，请在浏览器站点设置中允许通知后刷新页面。";
-    btn.hidden = true;
+    text.textContent = "通知已被阻止。若未出现授权提示，请在浏览器的站点设置中允许通知。";
+    btn.textContent = "重新申请通知";
+    btn.hidden = false;
   } else {
     text.textContent = "未开启";
+    btn.textContent = "开启通知";
     btn.hidden = false;
   }
 }
 
 async function requestPerm() {
   if (!hasNotify) return;
-  const result = await Notification.requestPermission();
-  renderPerm();
-  if (result === "granted") toast("系统通知已开启");
+  const btn = $("perm-btn");
+  if (btn.disabled) return;
+  if (Notification.permission === "granted") {
+    renderPerm();
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const result = await Notification.requestPermission();
+    if (result === "granted") toast("系统通知已开启");
+    if (result === "denied") toast("请在浏览器的站点设置中允许通知");
+  } catch {
+    toast("通知权限申请失败，请重试");
+  } finally {
+    btn.disabled = false;
+    renderPerm();
+  }
 }
 
 function renderTitle() {
