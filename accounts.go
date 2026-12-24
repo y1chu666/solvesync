@@ -149,3 +149,18 @@ func (a *accounts) login(w http.ResponseWriter, r *http.Request, name, password 
 func managerCookie(w http.ResponseWriter, r *http.Request, value string, age int) {
 	http.SetCookie(w, &http.Cookie{Name: "manager_session", Path: "/manage/", HttpOnly: true, Secure: isHTTPS(r), SameSite: http.SameSiteStrictMode, Value: value, MaxAge: age})
 }
+
+// 账号名同时是比赛归属和会话的关联字段，改名需要一次提交全部引用。
+func (a *accounts) rename(old, name string) error {
+	tx, err := a.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{"UPDATE managers SET name=? WHERE name=?", "UPDATE games SET owner=? WHERE owner=?", "UPDATE sessions SET manager=? WHERE manager=?"} {
+		if _, err = tx.Exec(q, name, old); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

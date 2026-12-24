@@ -15,15 +15,17 @@ import (
 
 type portal struct {
 	*accounts
-	base  *Server
-	mu    sync.Mutex
-	games map[string]*Server
+	base    *Server
+	mu      sync.Mutex
+	changes sync.Mutex
+	games   map[string]*Server
 }
 type game struct {
 	ID, Owner, Title, Team string
 	Start, End             int64
 }
 type request struct {
+	Current, Confirm                                 string
 	Action, Name, Password, ID, Title, Team, Captain string
 	Members                                          []string
 	Start, End                                       int64
@@ -130,6 +132,10 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "请求格式错误")
 		return
 	}
+	if b.Action != "login" && b.Action != "list" && b.Action != "detail" && b.Action != "export" {
+		p.changes.Lock()
+		defer p.changes.Unlock()
+	}
 	actor := p.identify(r)
 	audit := func(target string) { p.db.Exec("INSERT INTO audit VALUES(unixepoch(),?,?,?)", actor, b.Action, target) }
 	fail := func() { writeError(w, 400, "请检查名称、密码长度、时间范围及成员是否重复") }
@@ -155,6 +161,29 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch b.Action {
+	case "rename", "selfPassword":
+		if _, ok := p.check(r, actor, b.Current); !ok {
+			writeError(w, 403, "当前密码错误或请求过于频繁")
+			return
+		}
+		if b.Action == "rename" {
+			if actor == "root" || !accountName.MatchString(b.Name) || strings.EqualFold(b.Name, "root") || actor == b.Name {
+				fail()
+				return
+			}
+			if p.rename(actor, b.Name) != nil {
+				writeError(w, 409, "账号名称已被使用")
+				return
+			}
+			audit(b.Name)
+		} else {
+			if b.Current == b.Password || p.change("password", actor, b.Password) != nil {
+				writeError(w, 400, "新密码须与原密码不同，长度为 12 至 256 字节")
+				return
+			}
+			audit(actor)
+			managerCookie(w, r, "", -1)
+		}
 	case "logout":
 		c, _ := r.Cookie("manager_session")
 		if _, err := p.db.Exec("DELETE FROM sessions WHERE id=?", hashToken(c.Value)); err != nil {
@@ -203,7 +232,7 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 403, "仅限 root")
 			return
 		}
-		if p.change(b.Action, b.Name, b.Password) != nil {
+		if b.Action == "add" && strings.EqualFold(b.Name, "root") || p.change(b.Action, b.Name, b.Password) != nil {
 			fail()
 			return
 		}
