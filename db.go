@@ -235,6 +235,7 @@ type ChallengeState struct {
 }
 
 type State struct {
+	Recent      []Event          `json:"recent"`
 	Version     int64            `json:"version"`
 	LastEventID int64            `json:"lastEventId"`
 	Challenges  []ChallengeState `json:"challenges"`
@@ -347,7 +348,29 @@ func buildState(ctx context.Context, q querier, viewer *User) (State, error) {
 		}
 		st.Members = &members
 	}
+	recent, historyErr := recentActivity(ctx, q)
+	if historyErr != nil {
+		return State{}, historyErr
+	}
+	st.Recent = recent
 	return st, nil
 }
 
 var errNoChallenge = errors.New("challenge not found")
+
+func recentActivity(ctx context.Context, q querier) ([]Event, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, type, challenge_id, actor, category, title, created_at FROM events WHERE type IN ('solved','reopened') ORDER BY id DESC LIMIT 20`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	events := make([]Event, 0, 20)
+	for rows.Next() {
+		var ev Event
+		if err := rows.Scan(&ev.ID, &ev.Type, &ev.ChallengeID, &ev.By, &ev.Category, &ev.Title, &ev.At); err != nil {
+			return nil, err
+		}
+		events = append(events, ev)
+	}
+	return events, rows.Err()
+}

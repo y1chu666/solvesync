@@ -549,6 +549,6 @@ func (s *Server) handleReopen(w http.ResponseWriter, r *http.Request, viewer *Us
 			"UPDATE challenges SET solved_by=NULL, solved_at=0, updated_at=? WHERE id=?", time.Now().Unix(), id); err != nil {
 			return mutation{}, nil, err
 		}
-		return mutation{httpStatus: http.StatusOK, eventType: "update", challengeID: id, category: c.Category, title: c.Title}, nil, nil
+		return mutation{httpStatus: http.StatusOK, eventType: "reopened", challengeID: id, category: c.Category, title: c.Title}, nil, nil
 	})
 }
