@@ -806,10 +806,10 @@ function renderRow(ch) {
   if (solved) {
     if (captain || ch.solvedBy === me.name) actions.append(button("reopen", "还原"));
   } else if (solvingByMe) {
-    actions.append(button("solve", "标记已解", "btn-ok"));
     actions.append(button("release", "退出解题"));
+    actions.append(button("solve", "标记已解", "btn-ok"));
   } else {
-    actions.append(button("claim", "我来解", "btn-primary"));
+    actions.append(button("claim", "开始解题", "btn-primary"));
     if (captain) actions.append(button("solve", "标记已解", "btn-ok"));
   }
   row.append(actions);
