@@ -1,6 +1,6 @@
 # SolveSync · 接口参考
 
-[返回首页](../README.md)
+[返回首页](../../README.zh-CN.md) · [English](../en/api.md)
 
 ## 通过接口增量导入题目
 

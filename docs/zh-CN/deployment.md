@@ -1,6 +1,6 @@
 # SolveSync · 部署与迁移
 
-[返回首页](../README.md)
+[返回首页](../../README.zh-CN.md) · [English](../en/deployment.md)
 
 ## 配置
 

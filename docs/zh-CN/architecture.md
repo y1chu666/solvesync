@@ -1,6 +1,6 @@
 # SolveSync · 系统架构
 
-[返回首页](../README.md)
+[返回首页](../../README.zh-CN.md) · [English](../en/architecture.md)
 
 ## 架构与数据流
 
