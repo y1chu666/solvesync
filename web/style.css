@@ -764,3 +764,8 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 #board-theme[data-mode="auto"] [data-mode="auto"],
 #board-theme[data-mode="light"] [data-mode="light"],
 #board-theme[data-mode="dark"] [data-mode="dark"] { display: inline; }
+
+.personal-head, .member, .dialog-actions { flex-wrap: wrap; }
+.item-actions .btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root:is(:lang(de), :lang(fr), :lang(ru), :lang(es)) .item-actions .btn { font-size: 10px; }
+.gate language-picker { position: fixed; right: 16px; top: 16px; }
