@@ -15,7 +15,7 @@ function bindDismiss(dialog) {
   };
   const dismiss = () => {
     if (!dialog.open) return;
-    if (values() !== original && !window.confirm(i18n.t("放弃修改"))) return;
+    if (values() !== original && !window.confirm(i18n.t("common.discardChanges"))) return;
     dialog.close();
   };
   const outside = (event) => {

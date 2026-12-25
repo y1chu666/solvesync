@@ -19,3 +19,5 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o solvesync-linux-amd64 .
 ## 界面翻译
 
 同步维护 web/locales/ 下的语言文件，保留编号占位符。新增语言时在 web/shared/i18n.js 注册名称。运行 `node scripts/check-locales.mjs` 检查语言匹配、翻译键与占位符。
+
+翻译键使用英文，以点分隔模块与语义，各段采用小驼峰命名，例如 `team.nameNotSet`。管理后台在编译时从 `web/locales/en.json` 推导可用键名。

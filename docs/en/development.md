@@ -14,3 +14,5 @@ CGO_ENABLED=0 go build -o solvesync .
 ```
 
 For Linux on AMD64 use `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o solvesync-linux-amd64 .`.
+
+Use English camelCase segments separated by dots, such as `team.nameNotSet`. The manager derives valid keys from `web/locales/en.json` at compile time.

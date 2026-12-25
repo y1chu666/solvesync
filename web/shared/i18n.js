@@ -75,11 +75,11 @@ window.i18n = (() => {
         trigger.setAttribute("aria-expanded", "false");
       };
       const update = () => {
-        trigger.title = t("语言") + " · " + names[language];
+        trigger.title = t("language.label") + " · " + names[language];
         trigger.setAttribute("aria-label", trigger.title);
         list.replaceChildren();
         for (const [code, name] of Object.entries({
-          auto: t("跟随浏览器"),
+          auto: t("language.browser"),
           ...names,
         })) {
           const option = document.createElement("button");

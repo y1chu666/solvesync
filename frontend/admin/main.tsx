@@ -40,7 +40,8 @@ import {
 } from "./forms.js";
 import "./main.css";
 const localeService = (window as any).i18n;
-const translate = localeService.t;
+type MessageKey = keyof typeof import("../../web/locales/en.json");
+const translate: (key: MessageKey, ...args: unknown[]) => string = localeService.t;
 type Game = {
   ID: string;
   Title: string;
@@ -55,7 +56,7 @@ type Data = {
   games?: Game[];
   users?: Record<string, boolean>;
 };
-const labels = ["全部", "进行中", "即将开始", "已结束"];
+const labels = ["common.all", "contest.status.live", "contest.status.upcoming", "contest.status.finished"] as const;
 const status = (g: Game) =>
   ended(g) ? 3 : g.Start > Date.now() / 1000 ? 2 : 1;
 const badge = cva(
@@ -78,16 +79,16 @@ async function download(g: Game) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 function remove(g: Game, refresh: () => void) {
-  openPanel(translate("删除比赛"));
+  openPanel(translate("contest.delete"));
   const hint = document.createElement("p");
-  hint.textContent = translate("删除提示", g.Title);
+  hint.textContent = translate("contest.deletePrompt", g.Title);
   panel.append(hint);
   const f = form(
     panel,
-    [["confirm", translate("比赛名称")]],
-    translate("确认删除"),
+    [["confirm", translate("contest.name")]],
+    translate("common.confirmDelete"),
     async (data) => {
-      if (data.confirm !== g.Title) throw Error(translate("比赛名称不匹配"));
+      if (data.confirm !== g.Title) throw Error(translate("contest.nameMismatch"));
       await api("delete", { id: g.ID, confirm: data.confirm });
       modal.close();
       refresh();
@@ -123,36 +124,36 @@ function Row({ g, refresh }: { g: Game; refresh: () => void }) {
           <div className="mt-1.5 text-muted text-xs flex items-center gap-2">
             <Users size={14} />
             <span className="truncate">
-              {g.Team || translate("未设置队名")}
+              {g.Team || translate("team.nameNotSet")}
             </span>
             <span>·</span>
             <span className="truncate">{g.Owner}</span>
           </div>
           <div className="md:hidden text-muted text-xs mt-2">
-            {g.Start ? date(g.Start) : translate("原看板")}{" "}
+            {g.Start ? date(g.Start) : translate("contest.original")}{" "}
             {g.End ? " – " + date(g.End) : ""}
           </div>
         </div>
         <div className="hidden md:flex w-55 gap-3 text-muted text-xs items-center tabular-nums">
           <CalendarDays size={16} />
           <div>
-            {g.Start ? date(g.Start) : translate("原看板")}
+            {g.Start ? date(g.Start) : translate("contest.original")}
             {g.End > 0 && (
               <div className="mt-1">
-                {translate("至")} {date(g.End)}
+                {translate("common.to")} {date(g.End)}
               </div>
             )}
           </div>
         </div>
         <span className="hidden sm:flex text-muted items-center gap-1 text-sm">
-          {translate("查看详情")}
+          {translate("contest.details")}
           <ChevronRight size={15} />
         </span>
       </button>
       <Menu.Root>
         <Menu.Trigger
           className="icon"
-          aria-label={g.Title + " · " + translate("更多操作")}
+          aria-label={g.Title + " · " + translate("common.moreActions")}
         >
           <Ellipsis size={19} />
         </Menu.Trigger>
@@ -170,18 +171,18 @@ function Row({ g, refresh }: { g: Game; refresh: () => void }) {
                 onSelect={() => editGame(g).catch((e) => error(e.message))}
               >
                 <Pencil />
-                {translate("编辑比赛")}
+                {translate("contest.edit")}
               </Menu.Item>
             )}
             <Menu.Item
               onSelect={() => download(g).catch((e) => error(e.message))}
             >
               <Download />
-              {translate("导出配置")}
+              {translate("contest.export")}
             </Menu.Item>
             <Menu.Item className="danger" onSelect={() => remove(g, refresh)}>
               <Trash2 />
-              {translate("删除比赛")}
+              {translate("contest.delete")}
             </Menu.Item>
           </Menu.Content>
         </Menu.Portal>
@@ -202,6 +203,7 @@ function App() {
   const [theme, change] = useState(
     localStorage.getItem("appearance") || "系统",
   );
+  const themeKey = theme === "系统" ? "theme.system" : theme === "浅色" ? "theme.light" : "theme.dark";
   const Theme = theme === "系统" ? Monitor : theme === "浅色" ? Sun : Moon;
   const profile = useRef<HTMLDivElement>(null),
     tools = useRef<HTMLDivElement>(null),
@@ -229,7 +231,7 @@ function App() {
     return () => mq.removeEventListener("change", sync);
   }, [theme]);
   useEffect(() => {
-    document.title = translate("比赛管理");
+    document.title = translate("contest.manager");
     if (!data) return;
     if (data.actor)
       actions(data.actor, data.users, profile.current, tools.current, refresh);
@@ -241,7 +243,7 @@ function App() {
       form(
         login.current,
         data.setup ? [password] : [username, password],
-        data.setup ? translate("创建 root 账号") : translate("登录"),
+        data.setup ? translate("auth.createRoot") : translate("auth.login"),
         async (fields) => {
           await api(data.setup ? "setup" : "login", fields);
           await refresh();
@@ -269,20 +271,20 @@ function App() {
             <Trophy size={18} />
           </span>
           <strong className="text-base mr-auto truncate">
-            {translate("比赛管理")}
+            {translate("contest.manager")}
           </strong>
           {React.createElement("language-picker")}
           <button
             className="icon"
             aria-label={
-              translate("主题") +
+              translate("theme.label") +
               " · " +
-              translate(theme === "系统" ? "跟随系统" : theme)
+              translate(themeKey)
             }
             title={
-              translate("主题") +
+              translate("theme.label") +
               " · " +
-              translate(theme === "系统" ? "跟随系统" : theme)
+              translate(themeKey)
             }
             onClick={() =>
               change(
@@ -296,7 +298,7 @@ function App() {
         </nav>
       </header>
       {!data ? (
-        <p className="text-center mt-20">{translate("正在加载…")}</p>
+        <p className="text-center mt-20">{translate("common.loading")}</p>
       ) : !data.actor ? (
         <main className="flex flex-1 items-center justify-center px-4 py-12 auth">
           <motion.div
@@ -309,13 +311,13 @@ function App() {
             </div>
             <h1>
               {data.setup
-                ? translate("设置 root 密码")
-                : translate("登录比赛管理")}
+                ? translate("auth.setRootPassword")
+                : translate("auth.managerLogin")}
             </h1>
             <p className="mt-2 mb-7">
               {data.setup
-                ? translate("首次使用，请为系统管理员设置密码。")
-                : translate("使用管理账号安排比赛与查看战绩。")}
+                ? translate("auth.setupHint")
+                : translate("auth.loginHint")}
             </p>
             <div ref={login} />
           </motion.div>
@@ -323,14 +325,14 @@ function App() {
       ) : (
         <main className="w-full max-w-6xl mx-auto px-5 py-10 flex-1">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="mr-auto">{translate("我的比赛")}</h1>
+            <h1 className="mr-auto">{translate("contest.mine")}</h1>
             <div
               className="flex gap-2 max-sm:order-last max-sm:w-full"
               ref={tools}
             />
             <button className="primary" onClick={() => createGame()}>
               <Plus size={16} />
-              {translate("新建比赛")}
+              {translate("contest.create")}
             </button>
           </div>
           <div className="flex items-center justify-between gap-3 flex-wrap mt-9 mb-4">
@@ -356,7 +358,7 @@ function App() {
               <input
                 className="pl-9!"
                 type="search"
-                placeholder={translate("搜索比赛、队伍或管理者")}
+                placeholder={translate("contest.search")}
                 value={q}
                 onChange={(e) => query(e.target.value)}
               />
@@ -369,7 +371,7 @@ function App() {
             {!visible.length && (
               <div className="text-center py-20 text-muted">
                 <CalendarDays className="mx-auto mb-3" size={28} />
-                {q ? translate("未找到匹配的比赛") : translate("暂无比赛")}
+                {q ? translate("contest.noMatches") : translate("contest.empty")}
               </div>
             )}
           </article>
