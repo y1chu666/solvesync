@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
-	"os"
+
 	"path/filepath"
 	"strings"
 	"sync"
@@ -44,12 +44,7 @@ func newPortal(base *Server) (*portal, error) {
 	}
 	_, err = a.db.Exec(`CREATE TABLE IF NOT EXISTS saved_links(game TEXT,member TEXT,sealed BLOB,PRIMARY KEY(game,member));
  CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,owner TEXT,title TEXT,team TEXT,start INTEGER,finish INTEGER,raw BLOB);
- INSERT OR IGNORE INTO games SELECT 'original','root',COALESCE(NULLIF((SELECT value FROM meta WHERE key='contestName'),''),'原有比赛'),COALESCE((SELECT value FROM meta WHERE key='teamName'),''),0,0,'{}' WHERE NOT EXISTS(SELECT 1 FROM meta WHERE key='originalState' AND value='deleted')`)
-	if err == nil {
-		if raw, e := os.ReadFile(base.cfg.TeamFile); e == nil {
-			_, err = a.db.Exec("UPDATE games SET raw=? WHERE id='original' AND raw='{}'", raw)
-		}
-	}
+ INSERT OR IGNORE INTO games SELECT 'original','root',COALESCE(NULLIF((SELECT value FROM meta WHERE key='contestName'),''),'原有比赛'),COALESCE((SELECT value FROM meta WHERE key='teamName'),''),0,0,'{}' WHERE (EXISTS(SELECT 1 FROM users) OR EXISTS(SELECT 1 FROM challenges)) AND NOT EXISTS(SELECT 1 FROM meta WHERE key='originalState' AND value='deleted')`)
 	return &portal{vault: vault, accounts: a, base: base, games: map[string]*Server{"original": base}}, err
 }
 func (p *portal) board(id string) (*Server, error) {
@@ -124,6 +119,12 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.URL.Path = "/" + tail
 		s.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), gameKey{}, id)))
 		return
+	}
+	if path == "/" {
+		if _, err := p.lookup("original"); err == sql.ErrNoRows {
+			http.Redirect(w, r, "/manage/", http.StatusFound)
+			return
+		}
 	}
 	if strings.HasPrefix(path, "/api/") {
 		g, err := p.lookup("original")

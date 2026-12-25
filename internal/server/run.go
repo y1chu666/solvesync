@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"fmt"
+
 	"log"
 	"net"
 	"net/http"
@@ -18,8 +18,7 @@ import (
 
 func Run() {
 	log.SetFlags(log.LstdFlags)
-	configPath := flag.String("config", "config.json", "配置文件路径")
-	rotate := flag.String("rotate-token", "", "为指定成员生成新令牌，输出链接后退出")
+	configPath := flag.String("config", config.DefaultPath(), "配置文件路径")
 	flag.Parse()
 
 	cfg, err := config.Load(*configPath)
@@ -32,20 +31,6 @@ func Run() {
 	}
 
 	baseCtx := context.Background()
-	if !store.originalManaged() {
-		syncTeam(baseCtx, store, cfg)
-	}
-
-	if *rotate != "" {
-		if err := rotateToken(baseCtx, store, cfg, *rotate); err != nil {
-			fmt.Fprintf(os.Stderr, "令牌轮换失败: %v\n", err)
-			_ = store.Close()
-			os.Exit(1)
-		}
-		_ = store.Close()
-		return
-	}
-
 	secret, err := store.secret(baseCtx)
 	if err != nil {
 		log.Fatalf("读取会话密钥失败: %v", err)
@@ -53,10 +38,6 @@ func Run() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-
-	watcher := &problemWatcher{store: store, path: cfg.ProblemsFile}
-	watcher.Check(ctx)
-	go watcher.Run(ctx)
 
 	hub := newHub()
 	portal, err := newPortal(&Server{store: store, cfg: cfg, hub: hub, secret: secret})

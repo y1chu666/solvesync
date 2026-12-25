@@ -9,26 +9,25 @@ import (
 )
 
 type Config struct {
-	Listen       string `json:"listen"`
-	DataDir      string `json:"data_dir"`
-	PublicURL    string `json:"public_url"`
-	ProblemsFile string `json:"problems_file"`
-	TeamFile     string `json:"team_file"`
+	Listen    string `json:"listen"`
+	DataDir   string `json:"data_dir"`
+	PublicURL string `json:"public_url"`
 }
 
 func Default() Config {
 	return Config{
-		Listen:       "127.0.0.1:18080",
-		DataDir:      "data",
-		PublicURL:    "http://127.0.0.1:18080",
-		ProblemsFile: "problems.json",
-		TeamFile:     "team.json",
+		Listen:    "127.0.0.1:18080",
+		DataDir:   "data",
+		PublicURL: "http://127.0.0.1:18080",
 	}
 }
 
-// loadConfig 读取配置文件；文件不存在时使用全部默认值。相对路径以配置文件所在目录为基准解析。
+// Load 以配置文件所在目录为基准解析相对路径。
 func Load(path string) (Config, error) {
 	def := Default()
+	if filepath.Clean(path) == "configs/config.json" {
+		def.DataDir = "../data"
+	}
 	cfg := def
 	raw, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -48,19 +47,11 @@ func Load(path string) (Config, error) {
 	if cfg.PublicURL == "" {
 		cfg.PublicURL = def.PublicURL
 	}
-	if cfg.ProblemsFile == "" {
-		cfg.ProblemsFile = def.ProblemsFile
-	}
-	if cfg.TeamFile == "" {
-		cfg.TeamFile = def.TeamFile
-	}
 	base, err := filepath.Abs(filepath.Dir(path))
 	if err != nil {
 		return cfg, err
 	}
 	cfg.DataDir = ResolvePath(base, cfg.DataDir)
-	cfg.ProblemsFile = ResolvePath(base, cfg.ProblemsFile)
-	cfg.TeamFile = ResolvePath(base, cfg.TeamFile)
 	return cfg, nil
 }
 
@@ -69,4 +60,16 @@ func ResolvePath(base, p string) string {
 		return p
 	}
 	return filepath.Join(base, p)
+}
+
+// DefaultPath 优先使用集中配置，同时兼容原有部署的工作目录。
+func DefaultPath() string {
+	const path = "configs/config.json"
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		return path
+	}
+	if _, err := os.Stat("config.json"); !os.IsNotExist(err) {
+		return "config.json"
+	}
+	return path
 }

@@ -14,8 +14,7 @@ SolveSync 是一个自托管的团队竞赛协作平台。赛前安排比赛和�
 
 ```sh
 go build -o solvesync .
-printf '%s\n' '{"listen":"127.0.0.1:18080","data_dir":"data","public_url":"http://127.0.0.1:18080"}' > solvesync-local.json
-./solvesync -config solvesync-local.json
+./solvesync
 ```
 
 以上示例适用于首次安装。已有配置时，请使用原配置文件启动。
@@ -31,6 +30,6 @@ printf '%s\n' '{"listen":"127.0.0.1:18080","data_dir":"data","public_url":"http:
 
 - [系统架构](docs/zh-CN/architecture.md)介绍存储、身份和事件同步。
 - [开发与构建](docs/zh-CN/development.md)说明如何修改前端并重新构建服务。
-- [部署与迁移](docs/zh-CN/deployment.md)介绍配置、成员同步和备份。
+- [部署与迁移](docs/zh-CN/deployment.md)介绍配置、成员管理和备份。
 
 WP 上传、附件归档及不同竞赛平台的自动同步适配仍在规划中。

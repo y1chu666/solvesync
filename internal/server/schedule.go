@@ -92,11 +92,6 @@ func (p *portal) edit(ctx context.Context, s *Server, g game, b request) (map[st
 	if n, _ := res.RowsAffected(); n != 1 {
 		return nil, invalid
 	}
-	if g.ID == "original" {
-		if _, err = tx.Exec("INSERT OR REPLACE INTO meta VALUES('originalState','managed')"); err != nil {
-			return nil, err
-		}
-	}
 	rows, err := tx.Query("SELECT name,role FROM users WHERE active=1")
 	if err != nil {
 		return nil, err
@@ -162,8 +157,4 @@ func (p *portal) edit(ctx context.Context, s *Server, g game, b request) (map[st
 	s.hub.mu.Unlock()
 	s.hub.Broadcast(ev)
 	return links, nil
-}
-func (s *Store) originalManaged() bool {
-	var value string
-	return s.db.QueryRow("SELECT value FROM meta WHERE key='originalState'").Scan(&value) == nil
 }

@@ -1,7 +1,5 @@
 {
   "listen": "127.0.0.1:18080",
-  "data_dir": "data",
-  "public_url": "http://127.0.0.1:18080",
-  "problems_file": "problems.json",
-  "team_file": "team.json"
+  "data_dir": "../data",
+  "public_url": "http://127.0.0.1:18080"
 }

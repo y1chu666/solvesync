@@ -14,8 +14,7 @@ Use the Go toolchain specified in [go.mod](go.mod). The built management UI is i
 
 ```sh
 go build -o solvesync .
-printf '%s\n' '{"listen":"127.0.0.1:18080","data_dir":"data","public_url":"http://127.0.0.1:18080"}' > solvesync-local.json
-./solvesync -config solvesync-local.json
+./solvesync
 ```
 
 1. Open [Contest manager](http://127.0.0.1:18080/manage/) on the server and set the root password.

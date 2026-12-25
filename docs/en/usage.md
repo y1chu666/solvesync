@@ -14,9 +14,9 @@ Root manages all accounts and contests. Organizers manage their own contests. Se
 
 Create a contest with local start and end times, a team and a captain. Add members now or later. Copy each personal link privately from the details view. Each new contest has its own /g/{id}/ prefix, including for API requests. Contest APIs are restricted before start. After the end, participants can still sign in and view results. Writes return 403.
 
-The row menu offers editing, export and deletion. The start time locks when play begins. After the contest, you can view, export or delete it. Keep the former captain on the roster to retain their access. Removing a member revokes access and claims but keeps solves. Rejoining generates a new link. Editing the original roster in the manager switches it to database management and stops file synchronization.
+The row menu offers editing, export and deletion. The start time locks when play begins. After the contest, you can view, export or delete it. Keep the former captain on the roster to retain their access. Removing a member revokes access and claims but keeps solves. Rejoining generates a new link.
 
-Export retrieves the original creation JSON even if details cannot be parsed. The original board exports the first imported roster. Newly issued tokens are excluded. Deletion requires the exact contest name. It removes the catalog entry and snapshot and closes the board, retaining its database on disk.
+Export retrieves the original creation JSON even if details cannot be parsed. Newly issued tokens are excluded. Deletion requires the exact contest name. It removes the catalog entry and snapshot and closes the board, retaining its database on disk.
 
 ## Links and footer
 

@@ -106,3 +106,36 @@ func TestPortalLifecycle(t *testing.T) {
 	call(api, request{Action: "disable", Name: "newname"}, root, 200)
 	call(api, request{Action: "list"}, user, 401)
 }
+
+func TestPortalLegacyBoard(t *testing.T) {
+	dir := t.TempDir()
+	st, err := openStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	base := &Server{store: st, cfg: config.Config{DataDir: dir}, hub: newHub()}
+	for _, legacy := range []bool{false, true} {
+		if legacy {
+			if _, err := st.db.Exec("INSERT INTO users(id,name,role) VALUES(1,'Alex','captain')"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		p, err := newPortal(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var count int
+		if err := p.db.QueryRow("SELECT count(*) FROM games").Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if !legacy && count != 0 || legacy && count != 1 {
+			t.Fatalf("legacy=%t games=%d", legacy, count)
+		}
+		if legacy {
+			if _, err := p.lookup("original"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

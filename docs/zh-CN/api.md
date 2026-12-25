@@ -60,7 +60,7 @@ data: {"id":13,"type":"solved","challengeId":3,"category":"Web","title":"Ez SQLi
 ## curl 验证示例
 
 ```sh
-BASE=http://127.0.0.1:18080
+BASE=http://127.0.0.1:18080/g/CONTEST_ID
 
 # 登录并保存 Cookie
 curl -i -c /tmp/cap.jar -H 'Content-Type: application/json' \

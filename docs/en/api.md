@@ -45,7 +45,7 @@ POST /manage/api accepts JSON with the X-Manager header set to 1. Supported acti
 Replace the token, challenge ID and version after each change.
 
 ```sh
-BASE=http://127.0.0.1:18080
+BASE=http://127.0.0.1:18080/g/CONTEST_ID
 
 curl -i -c /tmp/cap.jar -H 'Content-Type: application/json' \
   -d '{"token":"<captain-token>"}' $BASE/api/login

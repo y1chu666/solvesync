@@ -12,3 +12,6 @@
 
 /ctf-notify
 /solvesync-*
+
+/configs/*.json
+!/configs/*.example.json

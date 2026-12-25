@@ -56,7 +56,7 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request, viewer *Us
 	var event Event
 	err = s.store.writeTx(ctx, func(conn *sql.Conn) error {
 		now := time.Now().Unix()
-		// 接口新增的题目与手动新增的题目共用来源，避免文件同步将其归档。
+
 		for _, p := range body.Problems {
 			n, err := importExec(ctx, conn, "INSERT INTO challenges(category,title,source,archived,created_at,updated_at) VALUES(?,?,'manual',0,?,?) ON CONFLICT(category,title) DO NOTHING", p.Category, p.Title, now, now)
 			if err != nil {
