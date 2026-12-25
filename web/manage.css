@@ -30,3 +30,20 @@ section{padding:24px}
 output{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px;background:#932f36;color:white;border-radius:10px}
 b{color:#087661}
 @media(max-width:600px){main{padding:20px 0}.row,section{padding:13px}.row{gap:7px}.tools{gap:6px}button{padding:7px 10px}}
+
+article{overflow:visible}
+.secret{display:block;position:relative}
+.secret input{padding-right:48px}
+.secret button{position:absolute;right:4px;top:50%;transform:translateY(-50%);padding:8px;border:0;background:transparent;display:flex}
+.secret svg{width:21px;height:21px}
+.secret input[type=password]+button .slash{display:none}
+details{position:relative}
+summary{cursor:pointer;list-style:none;padding:5px 12px;border:1px solid #99abc5;border-radius:9px;font-weight:600}
+summary::-webkit-details-marker{display:none}
+aside{position:absolute;right:0;top:calc(100% + 5px);background:white;box-shadow:0 8px 30px #17365b26;border:1px solid #dae3ed;border-radius:12px;padding:5px;width:158px;z-index:5}
+aside button,nav aside button{display:block;text-align:left;margin:0;color:#244568;width:100%;border:0}
+nav aside button:hover{background:#edf4fe}
+aside .danger{border-top:1px solid #eee;color:#ba3036}
+.danger:hover{background:#fee8e9;color:#94252a}
+.primary.danger{background:#b82535;color:white}
+main{padding-bottom:160px}

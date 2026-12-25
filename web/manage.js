@@ -55,7 +55,25 @@ function form(parent, fields, submit, save) {
     input.name = name;
     if (type !== "area") input.type = type;
     input.required = type !== "area";
-    if (type === "password") input.minLength = 12;
+    if (type === "password") {
+      input.minLength = 12;
+      const wrap = add(input.parentNode,"span","","secret");
+      wrap.append(input);
+      const eye = add(wrap,"button");
+      eye.type = "button";
+      eye.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3L21 21"/></svg>';
+      eye.title = "显示密码";
+      eye.setAttribute("aria-label",eye.title);
+      eye.onmousedown = event => event.preventDefault();
+      eye.onclick = () => {
+        const start = input.selectionStart, end = input.selectionEnd;
+        input.type = input.type === "password" ? "text" : "password";
+        eye.title = input.type === "password" ? "显示密码" : "隐藏密码";
+        eye.setAttribute("aria-label",eye.title);
+        input.focus();
+        input.setSelectionRange(start,end);
+      };
+    }
     if (type === "area") input.rows = 4;
   }
   const btn = add(f,"button",submit,"primary");
@@ -66,6 +84,7 @@ function form(parent, fields, submit, save) {
     catch (e) { error(e.message); }
     finally { btn.disabled = false; }
   };
+  return f;
 }
 const password = ["password","密码（至少 12 个字符）","password"];
 const username = ["name","账号"];
@@ -99,10 +118,28 @@ function createGame() {
 }
 function accounts(users) {
   openPanel("管理账号");
-  form(panel,[username,password],"新增账号",async data=>{
+  const accountForm = form(panel,[username,password],"新增账号",async data=>{
     await api("add",data);
-    accounts((await api("list")).users);
+    openPanel("账号已创建");
+    add(panel,"p","账号 "+data.name+" 的密码仅在此处提供一次。");
+    button(panel,"复制账号和密码",async btn=>{
+      await navigator.clipboard.writeText(data.name+"\n"+data.password);
+      btn.textContent="已复制";
+    });
+    button(panel,"返回账号管理",async()=>accounts((await api("list")).users));
+    await home();
   });
+  const field = accountForm.elements.password;
+  field.autocomplete = "new-password";
+  function generate() {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    field.value = Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>alphabet[n%64]).join("");
+  }
+  generate();
+  const actions = add(accountForm,"div","","row");
+  button(actions,"重新生成",generate);
+  button(actions,"复制密码",async()=>navigator.clipboard.writeText(field.value));
+  accountForm.insertBefore(actions,accountForm.querySelector(".primary"));
   for (const [name,enabled] of Object.entries(users)) {
     const row = add(panel,"div","","row");
     add(row,"div",name);
@@ -130,7 +167,7 @@ async function detail(g) {
   for (const m of s.members || []) {
     const row = add(panel,"div","","row");
     add(row,"div",m.name+(m.role==="captain"?" · 队长":""));
-    if (m.active) button(row,"重置链接",()=>{
+    if (m.active && !ended(g)) button(row,"重置链接",()=>{
       openPanel("重置登录链接 · "+m.name);
       add(panel,"p","原链接及现有登录会话将失效。请输入当前管理账号密码。");
       form(panel,[password],"确认重置",async data=>showLinks(await api("rotate",{...data,id,name:m.name})));
@@ -159,8 +196,24 @@ async function home() {
     });
     return;
   }
-  identity.textContent = actor;
-  button(identity,"退出",async()=>{await api("logout");location.reload();});
+  const accountMenu = menu(identity,actor+" ▾");
+  if (actor !== "root") button(accountMenu,"修改账号名称",()=>{
+    openPanel("修改账号名称");
+    form(panel,[["name","新账号名称"],["current","当前密码","password"]],"保存",async data=>{
+      await api("rename",data);
+      modal.close();
+      await home();
+    });
+  });
+  button(accountMenu,"修改密码",()=>{
+    openPanel("修改密码");
+    form(panel,[["current","当前密码","password"],["password","新密码（至少 12 个字符）","password"],["repeat","确认新密码","password"]],"保存并重新登录",async data=>{
+      if (data.password !== data.repeat) throw Error("两次输入的新密码不一致");
+      await api("selfPassword",{current:data.current,password:data.password});
+      location.reload();
+    });
+  });
+  button(accountMenu,"退出",async()=>{await api("logout");location.reload();});
   const tools = add(main,"div","","tools");
   add(tools,"h1","我的比赛");
   if (actor==="root") button(tools,"账号管理",()=>accounts(users));
@@ -177,7 +230,10 @@ async function home() {
       const info = add(row,"div");
       add(info,"strong",g.Title);
       add(info,"small",[g.Team,g.Owner,g.End?date(g.Start)+" — "+date(g.End):"原看板"].filter(Boolean).join("　·　"));
-      button(row,"导出配置",async()=>{
+      button(row,"查看详情",()=>detail(g));
+      const more = menu(row,"···");
+      if (!ended(g)) button(more,"编辑比赛",()=>editGame(g));
+      button(more,"导出配置",async()=>{
         const url = URL.createObjectURL(await api("export",{id:g.ID}));
         const link = document.createElement("a");
         link.href = url;
@@ -185,8 +241,68 @@ async function home() {
         link.click();
         setTimeout(()=>URL.revokeObjectURL(url),30000);
       });
-      button(row,"查看详情",()=>detail(g));
+      button(more,"删除比赛",()=>{
+        openPanel("删除比赛");
+        add(panel,"p","删除后比赛入口与成员链接将失效。请输入比赛名称「"+g.Title+"」确认。");
+        form(panel,[["confirm","比赛名称"]],"确认删除",async data=>{
+          if(data.confirm!==g.Title) throw Error("比赛名称不匹配");
+          await api("delete",{id:g.ID,confirm:data.confirm});
+          modal.close();
+          await home();
+        });
+        panel.querySelector(".primary").classList.add("danger");
+      });
+      more.lastElementChild.classList.add("danger");
     }
   }
 }
 home().catch(e=>error(e.message));
+
+function menu(parent,label) {
+  const box = add(parent,"details");
+  add(box,"summary",label);
+  const items = add(box,"aside");
+  items.onclick = () => box.open = false;
+  return items;
+}
+document.addEventListener("click",event=>{
+  for (const box of document.querySelectorAll("details[open]")) {
+    if (!box.contains(event.target)) box.open = false;
+  }
+});
+function ended(g) {
+  return g.End > 0 && g.End <= Date.now()/1000;
+}
+function localTime(seconds) {
+  const d = new Date(seconds*1000);
+  return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+async function editGame(g) {
+  const state = await api("detail",{id:g.ID});
+  const members = state.members.filter(m=>m.active);
+  const upcoming = g.Start>Date.now()/1000;
+  openPanel("编辑比赛");
+  add(panel,"p","从名单中移除成员会使其链接和会话失效，历史解题记录保留。更换队长时，请将原队长加入队员名单以保留其资格。");
+  const fields = [["title","比赛名称"],["team","队名"]];
+  if (upcoming) fields.push(["start","开始时间","datetime-local"]);
+  fields.push(["end","结束时间","datetime-local"],["captain","队长"],["members","队员（每行一名）","area"]);
+  const f = form(panel,fields,"保存修改",async data=>{
+    data.start = upcoming ? Date.parse(data.start)/1000 : g.Start;
+    data.end = data.end ? Date.parse(data.end)/1000 : 0;
+    data.members = data.members.split("\n").map(v=>v.trim()).filter(Boolean);
+    const removed = members.filter(m=>m.name!==data.captain.trim()&&!data.members.includes(m.name));
+    if (removed.length && !confirm("确认移除 "+removed.map(m=>m.name).join("、")+"？")) return;
+    const links = await api("edit",{...data,id:g.ID});
+    if (Object.keys(links).length) showLinks(links);
+    else modal.close();
+    await home();
+  });
+  const inputs = f.elements;
+  inputs.title.value = state.contestName || g.Title;
+  inputs.team.value = state.teamName || g.Team;
+  if (upcoming) inputs.start.value = localTime(g.Start);
+  if (g.End) inputs.end.value = localTime(g.End);
+  else inputs.end.required = false;
+  inputs.captain.value = members.find(m=>m.role==="captain")?.name || "";
+  inputs.members.value = members.filter(m=>m.name!==inputs.captain.value).map(m=>m.name).join("\n");
+}
