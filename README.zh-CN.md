@@ -1,5 +1,7 @@
 # SolveSync
 
+[![CI](https://github.com/y1chu666/solvesync/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/y1chu666/solvesync/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/y1chu666/solvesync)](https://github.com/y1chu666/solvesync/releases/latest) [![Downloads](https://img.shields.io/github/downloads/y1chu666/solvesync/total)](https://github.com/y1chu666/solvesync/releases)
+
 [English](README.md) · 简体中文
 
 **Solve together. Stay in sync.**
@@ -29,6 +31,10 @@ SolveSync 是一个自托管的团队竞赛协作平台。赛前安排比赛和�
 ![题目管理](docs/zh-CN/images/challenges.webp)
 
 ## 快速开始
+
+从 [Releases](https://github.com/y1chu666/solvesync/releases) 下载匹配系统和处理器架构的压缩包，macOS 请选择 `darwin`。根据 `checksums.txt` 核对 SHA-256 后解压，运行 `./solvesync`（Windows PowerShell 使用 `.\solvesync.exe`），访问[比赛管理后台](http://127.0.0.1:18080/manage/)。
+
+### 从源码构建
 
 使用满足 [go.mod](go.mod) 版本要求的 Go 工具链，在项目根目录运行以下命令。仓库已包含编译后的管理页面。
 

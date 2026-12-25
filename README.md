@@ -1,5 +1,7 @@
 # SolveSync
 
+[![CI](https://github.com/y1chu666/solvesync/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/y1chu666/solvesync/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/y1chu666/solvesync)](https://github.com/y1chu666/solvesync/releases/latest) [![Downloads](https://img.shields.io/github/downloads/y1chu666/solvesync/total)](https://github.com/y1chu666/solvesync/releases)
+
 English · [简体中文](README.zh-CN.md)
 
 **Solve together. Stay in sync.**
@@ -29,6 +31,10 @@ Captains can assign credit for a solve or reopen a challenge marked solved by mi
 ![Challenge management](docs/en/images/challenges.webp)
 
 ## Quick start
+
+Download the archive for your OS and CPU from [Releases](https://github.com/y1chu666/solvesync/releases), verify it against `checksums.txt`, and extract it. Run `./solvesync` (Windows PowerShell: `.\solvesync.exe`) and open [Contest manager](http://127.0.0.1:18080/manage/). For macOS, choose `darwin`.
+
+### Build from source
 
 Use the Go toolchain specified in [go.mod](go.mod). The built management UI is included. Run from the repository root on a fresh installation. For existing installations, reuse your configuration.
 

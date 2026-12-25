@@ -1,0 +1,49 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/admin/package-lock.json
+      - run: npm ci --prefix frontend/admin
+      - run: npm --prefix frontend/admin run build
+      - name: Check generated assets
+        run: |
+          git status --short -- web/admin
+          test -z "$(git status --porcelain --untracked-files=all -- web/admin)"
+      - run: node --check web/board/app.js
+      - run: node scripts/check-locales.mjs
+      - name: Check Go formatting
+        run: |
+          files=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
+          echo "$files"
+          test -z "$files"
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Build all platforms
+        run: python3 scripts/package-release.py "$RUNNER_TEMP/packages"
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: release-packages
+          path: ${{ runner.temp }}/packages/
+          if-no-files-found: error
+          retention-days: 2
