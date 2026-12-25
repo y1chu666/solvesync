@@ -1,6 +1,6 @@
 "use strict";
 
-const DEFAULT_TITLE = "CTF 进度板";
+const DEFAULT_TITLE = "SolveSync";
 const ICON_NORMAL = "/favicon.svg";
 // 未读红点图标内联为 data URI，标题状态切换时不产生额外资源请求。
 const ICON_UNREAD = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M20 14v38' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M24 17h22l-5 8 5 8H24z' fill='%23fff'/%3E%3Ccircle cx='50' cy='14' r='12' fill='%23ef4444' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E";
@@ -746,7 +746,7 @@ function renderBoard() {
   renderPersonal();
   if (!state) return;
   const brand = document.querySelector(".brand-name");
-  brand.textContent = [state.contestName, state.teamName].filter(Boolean).join(" · ") || "CTF 进度板";
+  brand.textContent = [state.contestName, state.teamName].filter(Boolean).join(" · ") || "SolveSync";
   brand.title = brand.textContent;
   if (pulses.size) requestAnimationFrame(paintPulses);
   const board = $("board");

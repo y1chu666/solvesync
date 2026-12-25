@@ -5,7 +5,7 @@
 /problems.json
 /links.txt
 # 构建产物
-/ctf-notify
-/ctf-notify.exe
+/solvesync
+/solvesync.exe
 *.test
 .DS_Store

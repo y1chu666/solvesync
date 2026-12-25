@@ -6,3 +6,12 @@
 body:has(#identity){min-height:100dvh;display:flex;flex-direction:column}
 body:has(#identity) main{flex:1}
 body:not(:has(#identity)) .site-footer{position:fixed;bottom:0;left:0;right:0}
+
+.site-footer > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+  text-decoration: none;
+}
+.site-footer > a:hover { text-decoration: underline; }

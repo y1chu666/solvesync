@@ -1,4 +1,4 @@
-module ctf-notify
+module github.com/y1chu666/solvesync
 
 go 1.27.5
 
