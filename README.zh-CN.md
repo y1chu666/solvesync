@@ -1,6 +1,6 @@
 # SolveSync
 
-[![CI](https://github.com/y1chu666/solvesync/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/y1chu666/solvesync/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/y1chu666/solvesync)](https://github.com/y1chu666/solvesync/releases/latest) [![Downloads](https://img.shields.io/github/downloads/y1chu666/solvesync/total)](https://github.com/y1chu666/solvesync/releases)
+[![CI](https://github.com/y1chu666/solvesync/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/y1chu666/solvesync/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/y1chu666/solvesync?include_prereleases)](https://github.com/y1chu666/solvesync/releases) [![Downloads](https://img.shields.io/github/downloads/y1chu666/solvesync/total?include_prereleases)](https://github.com/y1chu666/solvesync/releases)
 
 [English](README.md) · 简体中文
 
