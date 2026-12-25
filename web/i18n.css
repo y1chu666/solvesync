@@ -1,0 +1,68 @@
+language-picker {
+  display: inline-flex;
+  position: relative;
+  flex: none;
+}
+language-picker button {
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  font: inherit;
+  border-radius: 9px;
+}
+language-picker > button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 38px;
+}
+language-picker > div {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  width: max-content;
+  min-width: 185px;
+  max-height: min(70vh, 440px);
+  overflow: auto;
+  z-index: 100;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border, var(--line));
+  box-shadow: 0 10px 30px #0002;
+}
+language-picker div button {
+  display: block;
+  font-size: 14px;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--text, var(--ink));
+}
+language-picker div button::before {
+  content: "";
+  display: inline-block;
+  width: 22px;
+}
+language-picker div button[aria-pressed="true"]::before {
+  content: "✓";
+  color: var(--primary, #818cf8);
+}
+language-picker
+  button:is(
+    :hover,
+    :focus-visible,
+    [aria-expanded="true"],
+    [aria-pressed="true"]
+  ) {
+  background: var(--surface-2, var(--soft));
+}
+@media (max-width: 600px) {
+  language-picker > div {
+    position: fixed;
+    top: 60px;
+    right: 12px;
+  }
+}
