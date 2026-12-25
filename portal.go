@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/cipher"
 	"database/sql"
 	"encoding/json"
 	"net"
@@ -14,6 +15,7 @@ import (
 )
 
 type portal struct {
+	vault cipher.AEAD
 	*accounts
 	base    *Server
 	mu      sync.Mutex
@@ -36,14 +38,19 @@ func newPortal(base *Server) (*portal, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = a.db.Exec(`CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,owner TEXT,title TEXT,team TEXT,start INTEGER,finish INTEGER,raw BLOB);
+	vault, err := linkCipher(base.cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	_, err = a.db.Exec(`CREATE TABLE IF NOT EXISTS saved_links(game TEXT,member TEXT,sealed BLOB,PRIMARY KEY(game,member));
+ CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,owner TEXT,title TEXT,team TEXT,start INTEGER,finish INTEGER,raw BLOB);
  INSERT OR IGNORE INTO games SELECT 'original','root',COALESCE(NULLIF((SELECT value FROM meta WHERE key='contestName'),''),'原有比赛'),COALESCE((SELECT value FROM meta WHERE key='teamName'),''),0,0,'{}' WHERE NOT EXISTS(SELECT 1 FROM meta WHERE key='originalState' AND value='deleted')`)
 	if err == nil {
 		if raw, e := os.ReadFile(base.cfg.TeamFile); e == nil {
 			_, err = a.db.Exec("UPDATE games SET raw=? WHERE id='original' AND raw='{}'", raw)
 		}
 	}
-	return &portal{accounts: a, base: base, games: map[string]*Server{"original": base}}, err
+	return &portal{vault: vault, accounts: a, base: base, games: map[string]*Server{"original": base}}, err
 }
 func (p *portal) board(id string) (*Server, error) {
 	p.mu.Lock()
@@ -77,8 +84,12 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	path := r.URL.Path
+	if path == "/site-footer" && r.Method == "GET" {
+		p.footer(w)
+		return
+	}
 	if path == "/manage" || path == "/manage/" {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		r.URL.Path = "/manage.html"
 		serveStatic(w, r)
 		return
@@ -189,12 +200,26 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 			audit(b.Name)
 		} else {
 			if b.Current == b.Password || p.change("password", actor, b.Password) != nil {
-				writeError(w, 400, "新密码须与原密码不同，长度为 12 至 256 字节")
+				writeError(w, 400, "新密码须与原密码不同，长度为 至少 8 个字符，最多 256 字节")
 				return
 			}
 			audit(actor)
 			managerCookie(w, r, "", -1)
 		}
+	case "footer":
+		if actor != "root" {
+			writeError(w, 403, "仅限 root")
+			return
+		}
+		if len(b.Title) > 8192 {
+			writeError(w, 400, "页脚超过 8192 字节")
+			return
+		}
+		if _, err := p.db.Exec("INSERT OR REPLACE INTO meta VALUES('footer',?)", b.Title); err != nil {
+			fail()
+			return
+		}
+		audit("footer")
 	case "logout":
 		c, _ := r.Cookie("manager_session")
 		if _, err := p.db.Exec("DELETE FROM sessions WHERE id=?", hashToken(c.Value)); err != nil {
@@ -304,6 +329,10 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 			fail()
 			return
 		}
+		if p.saveLinks(id, links) != nil {
+			writeError(w, 500, "比赛已创建，链接保存失败")
+			return
+		}
 		audit(id)
 		writeJSON(w, 200, links)
 		return
@@ -350,10 +379,16 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 				fail()
 				return
 			}
-			writeJSON(w, 200, state)
+			writeJSON(w, 200, struct {
+				State
+				Links map[string]string `json:"links"`
+			}{state, p.readLinks(g.ID, s.store.db)})
 			return
 		case "edit":
 			links, err := p.edit(r.Context(), s, g, b)
+			if err == nil {
+				err = p.saveLinks(g.ID, links)
+			}
 			if err != nil {
 				fail()
 				return
@@ -390,6 +425,10 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 			prefix := "/"
 			if g.ID != "original" {
 				prefix = "/g/" + g.ID + "/"
+			}
+			if p.saveLinks(g.ID, map[string]string{b.Name: prefix + "#t=" + token}) != nil {
+				writeError(w, 500, "链接保存失败")
+				return
 			}
 			audit(g.ID + "/" + b.Name)
 			writeJSON(w, 200, map[string]string{b.Name: prefix + "#t=" + token})

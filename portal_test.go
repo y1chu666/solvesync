@@ -66,6 +66,14 @@ func TestPortalLifecycle(t *testing.T) {
 		t.Fatal("missing link")
 	}
 	id := strings.Split(prefix, "/")[2]
+	detail := call(api, request{Action: "detail", ID: id}, user, 200)
+	if !strings.Contains(detail.Body.String(), token) {
+		t.Fatal("missing saved link")
+	}
+	call(api, request{Action: "footer", Title: "test"}, user, 403)
+	call(api, request{Action: "footer", Title: "test"}, root, 200)
+	call(api, request{Action: "add", Name: "short", Password: pass[:7]}, root, 400)
+	call(api, request{Action: "add", Name: "eight", Password: pass[:8]}, root, 200)
 	login := loginBody{Token: token}
 	cookie := call(prefix+"api/login", login, nil, 200).Result().Cookies()[0]
 	call(prefix+"api/me", nil, cookie, 200)

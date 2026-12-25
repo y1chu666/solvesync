@@ -21,6 +21,9 @@ func (p *portal) remove(g game) error {
 			return err
 		}
 	}
+	if _, err = tx.Exec("DELETE FROM saved_links WHERE game=?", g.ID); err != nil {
+		return err
+	}
 	if _, err = tx.Exec("DELETE FROM games WHERE id=?", g.ID); err != nil {
 		return err
 	}

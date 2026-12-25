@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -40,7 +41,7 @@ func (a *accounts) change(action, name, password string) error {
 	var salt string
 	var digest []byte
 	if action == "add" || action == "password" {
-		if len(password) < 12 || len(password) > 256 {
+		if utf8.RuneCountInString(password) < 8 || len(password) > 256 {
 			return sql.ErrNoRows
 		}
 		var err error

@@ -47,3 +47,7 @@ aside .danger{border-top:1px solid #eee;color:#ba3036}
 .danger:hover{background:#fee8e9;color:#94252a}
 .primary.danger{background:#b82535;color:white}
 main{padding-bottom:160px}
+
+.member-line{display:flex;gap:8px;align-items:center;margin:6px 0}
+.member-line input{flex:1;min-width:0;margin:0}
+.member-url{min-width:105px;flex:2;width:170px;font:13px monospace;margin:0;overflow-x:auto}

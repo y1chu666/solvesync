@@ -57,7 +57,7 @@ html, body { height: 100%; }
 /* 整页锁定视口高度，由题目列与动态栏各自内部滚动，避免整页出现滚动条。 */
 body {
   margin: 0;
-  height: 100dvh;
+  height: calc(100dvh - var(--footer-height, 24px));
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -80,7 +80,7 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 
 /* 入口与错误提示页 */
 .gate {
-  min-height: 100vh;
+  min-height: calc(100vh - var(--footer-height, 24px));
   display: grid;
   place-items: center;
   padding: 24px;
@@ -480,7 +480,7 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 /* 设置面板 */
 .settings-dialog {
   width: min(520px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px);
+  max-height: calc(calc(100vh - var(--footer-height, 24px)) - 48px);
   overflow: auto;
 }
 

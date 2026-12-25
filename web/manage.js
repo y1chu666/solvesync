@@ -51,12 +51,27 @@ modal.onclose = () => panel.replaceChildren();
 function form(parent, fields, submit, save) {
   const f = add(parent,"form");
   for (const [name,label,type = "text"] of fields) {
+    if (name === "members") {
+      const group = add(f,"div","队员（可选）");
+      const rows = add(group,"div");
+      f.addMember = (value = "") => {
+        const row = add(rows,"div","","member-line");
+        const item = add(row,"input");
+        item.name = "player";
+        item.placeholder = "队员名称";
+        item.value = value;
+        button(row,"移除",()=>row.remove());
+        if (!value) item.focus();
+      };
+      button(group,"＋ 添加队员",()=>f.addMember());
+      continue;
+    }
     const input = add(add(f,"label",label),type === "area" ? "textarea" : "input");
     input.name = name;
     if (type !== "area") input.type = type;
     input.required = type !== "area";
     if (type === "password") {
-      input.minLength = 12;
+      input.minLength = 8;
       const wrap = add(input.parentNode,"span","","secret");
       wrap.append(input);
       const eye = add(wrap,"button");
@@ -80,13 +95,18 @@ function form(parent, fields, submit, save) {
   f.onsubmit = async event => {
     event.preventDefault();
     btn.disabled = true;
-    try { await save(Object.fromEntries(new FormData(f))); }
+    try {
+      const values = new FormData(f);
+      if (f.addMember) values.set("members",values.getAll("player").join("\n"));
+      values.delete("player");
+      await save(Object.fromEntries(values));
+    }
     catch (e) { error(e.message); }
     finally { btn.disabled = false; }
   };
   return f;
 }
-const password = ["password","密码（至少 12 个字符）","password"];
+const password = ["password","密码（至少 8 个字符）","password"];
 const username = ["name","账号"];
 function showLinks(links) {
   openPanel("成员登录链接");
@@ -135,9 +155,9 @@ function accounts(users) {
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     field.value = Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>alphabet[n%64]).join("");
   }
-  generate();
+  field.value = "";
   const actions = add(accountForm,"div","","row");
-  button(actions,"重新生成",generate);
+  button(actions,"生成密码",generate);
   button(actions,"复制密码",async()=>navigator.clipboard.writeText(field.value));
   accountForm.insertBefore(actions,accountForm.querySelector(".primary"));
   for (const [name,enabled] of Object.entries(users)) {
@@ -167,6 +187,17 @@ async function detail(g) {
   for (const m of s.members || []) {
     const row = add(panel,"div","","row");
     add(row,"div",m.name+(m.role==="captain"?" · 队长":""));
+    const path = s.links?.[m.name];
+    if (m.active && path) {
+      const url = add(row,"input","","member-url");
+      url.readOnly = true;
+      url.value = location.origin + path;
+      url.setAttribute("aria-label",m.name+" 登录链接");
+      button(row,"复制",async btn=>{
+        await navigator.clipboard.writeText(url.value);
+        btn.textContent = "已复制";
+      });
+    } else if (m.active) add(row,"small","旧链接未保存");
     if (m.active && !ended(g)) button(row,"重置链接",()=>{
       openPanel("重置登录链接 · "+m.name);
       add(panel,"p","原链接及现有登录会话将失效。请输入当前管理账号密码。");
@@ -207,7 +238,7 @@ async function home() {
   });
   button(accountMenu,"修改密码",()=>{
     openPanel("修改密码");
-    form(panel,[["current","当前密码","password"],["password","新密码（至少 12 个字符）","password"],["repeat","确认新密码","password"]],"保存并重新登录",async data=>{
+    form(panel,[["current","当前密码","password"],["password","新密码（至少 8 个字符）","password"],["repeat","确认新密码","password"]],"保存并重新登录",async data=>{
       if (data.password !== data.repeat) throw Error("两次输入的新密码不一致");
       await api("selfPassword",{current:data.current,password:data.password});
       location.reload();
@@ -216,6 +247,20 @@ async function home() {
   button(accountMenu,"退出",async()=>{await api("logout");location.reload();});
   const tools = add(main,"div","","tools");
   add(tools,"h1","我的比赛");
+  if (actor==="root") button(tools,"站点设置",async()=>{
+    const html = await fetch("/site-footer").then(r=>r.json());
+    openPanel("站点设置");
+    add(panel,"p","自定义内容显示在 GitHub 项目地址下方。支持文字、链接、图片、加粗和斜体。链接与图片请使用完整的 HTTP 或 HTTPS 地址。");
+    const f = form(panel,[["title","页脚 HTML","area"]],"保存",async data=>{
+      await api("footer",data);
+      location.reload();
+    });
+    const preview = add(panel,"div","","footer-preview");
+    const field = f.elements.title;
+    field.value = html;
+    field.oninput = ()=>renderFooter(preview,field.value);
+    field.oninput();
+  });
   if (actor==="root") button(tools,"账号管理",()=>accounts(users));
   button(tools,"＋ 新建比赛",createGame,true);
   const now = Date.now()/1000;
@@ -304,5 +349,5 @@ async function editGame(g) {
   if (g.End) inputs.end.value = localTime(g.End);
   else inputs.end.required = false;
   inputs.captain.value = members.find(m=>m.role==="captain")?.name || "";
-  inputs.members.value = members.filter(m=>m.name!==inputs.captain.value).map(m=>m.name).join("\n");
+  members.filter(m=>m.name!==inputs.captain.value).forEach(m=>f.addMember(m.name));
 }
