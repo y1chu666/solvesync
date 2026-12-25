@@ -1,4 +1,4 @@
-package main
+package config
 
 import (
 	"encoding/json"
@@ -16,7 +16,7 @@ type Config struct {
 	TeamFile     string `json:"team_file"`
 }
 
-func defaultConfig() Config {
+func Default() Config {
 	return Config{
 		Listen:       "127.0.0.1:18080",
 		DataDir:      "data",
@@ -27,8 +27,8 @@ func defaultConfig() Config {
 }
 
 // loadConfig 读取配置文件；文件不存在时使用全部默认值。相对路径以配置文件所在目录为基准解析。
-func loadConfig(path string) (Config, error) {
-	def := defaultConfig()
+func Load(path string) (Config, error) {
+	def := Default()
 	cfg := def
 	raw, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -58,13 +58,13 @@ func loadConfig(path string) (Config, error) {
 	if err != nil {
 		return cfg, err
 	}
-	cfg.DataDir = resolvePath(base, cfg.DataDir)
-	cfg.ProblemsFile = resolvePath(base, cfg.ProblemsFile)
-	cfg.TeamFile = resolvePath(base, cfg.TeamFile)
+	cfg.DataDir = ResolvePath(base, cfg.DataDir)
+	cfg.ProblemsFile = ResolvePath(base, cfg.ProblemsFile)
+	cfg.TeamFile = ResolvePath(base, cfg.TeamFile)
 	return cfg, nil
 }
 
-func resolvePath(base, p string) string {
+func ResolvePath(base, p string) string {
 	if filepath.IsAbs(p) {
 		return p
 	}

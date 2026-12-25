@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · [简体中文](../zh-CN/architecture.md)
 
-The original board lives at /. Each new contest uses a separate SQLite database and event stream. main.go starts the service, static.go embeds the web assets, team.go synchronizes members and auth.go validates identities. Compare incremental imports in import.go with file reconciliation in problems.go in [API](api.md) and [Deployment](deployment.md).
+The original board lives at /. Each new contest uses a separate SQLite database and event stream. cmd/solvesync/main.go starts the service via internal/server. The root entry point supports existing build commands. internal/config loads configuration. web/embed.go embeds assets. In internal/server, static.go serves the assets, team.go synchronizes members and auth.go validates identities. Compare incremental imports in import.go with file reconciliation in problems.go in [API](api.md) and [Deployment](deployment.md).
 
 SQLite runs in WAL mode. db.go manages these board tables.
 

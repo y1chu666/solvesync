@@ -4,7 +4,7 @@
 
 ## Configuration
 
-Use `-config config.json` to specify the configuration file. The default is config.json. A missing file selects defaults. Relative paths resolve from its directory. See config.example.json.
+Use `-config config.json` to specify the configuration file. The default is config.json. A missing file selects defaults. Relative paths resolve from its directory. See configs/config.example.json.
 
 | Field | Default | Purpose |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Use `-config config.json` to specify the configuration file. The default is conf
 
 ## Original board
 
-Example team.json (see team.example.json)
+Example team.json (see configs/team.example.json)
 
 ```json
 {"members":[{"name":"Alice","role":"captain"},{"name":"Bob","role":"member"}]}
@@ -26,7 +26,7 @@ At startup, matching names retain tokens and receive updated roles and active st
 
 Run `./solvesync -config config.json -rotate-token Bob` to replace a token. The new link is printed and appended to links.txt. Signed sessions bind the member ID and expiration and last 30 days. Rotation invalidates old sessions on their next request. Manager resets also close existing event streams.
 
-Example problems.json (see problems.example.json)
+Example problems.json (see configs/problems.example.json)
 
 ```json
 [{"category":"Web","title":"Welcome"}]
@@ -37,9 +37,9 @@ Imports run at startup and after changes detected every two seconds. Category an
 For a fresh installation with sample files, run the following after [building](development.md).
 
 ```sh
-cp config.example.json config.json
-cp team.example.json team.json
-cp problems.example.json problems.json
+cp configs/config.example.json config.json
+cp configs/team.example.json team.json
+cp configs/problems.example.json problems.json
 ./solvesync -config config.json
 ```
 

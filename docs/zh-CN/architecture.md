@@ -4,7 +4,7 @@
 
 ## 架构与数据流
 
-原比赛位于根路径，新比赛使用独立的数据库和事件流。`main.go` 负责启动服务，`static.go` 提供内嵌网页，`team.go` 同步成员，`auth.go` 校验身份。`import.go` 处理接口增量导入，`problems.go` 处理外部文件同步。两种导入方式对缺失题目的处理不同，详见[接口参考](api.md)和[外部文件同步](deployment.md)。
+原比赛位于根路径，新比赛使用独立的数据库和事件流。`cmd/solvesync/main.go` 通过 internal/server 启动服务，根目录入口兼容原构建命令。internal/config 加载配置，web/embed.go 嵌入静态资源。以下文件均位于 internal/server 目录中。`static.go` 提供内嵌网页，`team.go` 同步成员，`auth.go` 校验身份。`import.go` 处理接口增量导入，`problems.go` 处理外部文件同步。两种导入方式对缺失题目的处理不同，详见[接口参考](api.md)和[外部文件同步](deployment.md)。
 
 SQLite 使用 WAL 模式。`db.go` 管理以下数据表。
 

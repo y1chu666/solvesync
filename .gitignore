@@ -9,3 +9,6 @@
 /solvesync.exe
 *.test
 .DS_Store
+
+/ctf-notify
+/solvesync-*

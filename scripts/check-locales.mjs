@@ -15,7 +15,7 @@ for (const file of readdirSync(new URL("../web/locales/", import.meta.url))) {
 }
 const window = { dispatchEvent() {} };
 const requests = [];
-vm.runInNewContext(read("i18n.js"), {
+vm.runInNewContext(read("shared/i18n.js"), {
   window,
   document: { documentElement: {} },
   navigator: { languages: ["pt-BR", "zh-HK"] },
@@ -37,12 +37,12 @@ assert.ok(window.i18n.t("删除提示", "$&{0}").includes("$&{0}"));
 console.log(Object.keys(base).length, "messages per locale");
 
 for (const path of [
-  "app.js",
-  "index.html",
-  "../admin/main.tsx",
-  "../admin/forms.js",
-  "i18n.js",
-  "dialog.js",
+  "board/app.js",
+  "board/index.html",
+  "../frontend/admin/main.tsx",
+  "../frontend/admin/forms.js",
+  "shared/i18n.js",
+  "shared/dialog.js",
 ]) {
   const source = read(path);
   const pattern =

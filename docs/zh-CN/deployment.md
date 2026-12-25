@@ -14,11 +14,11 @@
 | `problems_file` | `problems.json` | 外部题目文件 |
 | `team_file` | `team.json` | 成员配置 |
 
-示例见 `config.example.json`。
+示例见 `configs/config.example.json`。
 
 ## 成员与令牌
 
-`team.json` 格式（示例见 `team.example.json`）：
+`team.json` 格式（示例见 `configs/team.example.json`）：
 
 ```json
 {
@@ -41,7 +41,7 @@
 
 ## 外部题目导入
 
-`problems.json` 格式（示例见 `problems.example.json`）：
+`problems.json` 格式（示例见 `configs/problems.example.json`）：
 
 ```json
 [
@@ -55,15 +55,15 @@
 ## 运行
 
 ```sh
-cp config.example.json config.json
-cp team.example.json team.json
-cp problems.example.json problems.json
+cp configs/config.example.json config.json
+cp configs/team.example.json team.json
+cp configs/problems.example.json problems.json
 ./solvesync -config config.json
 ```
 
 ## 验证、部署与迁移
 
-1. 在项目根目录运行 `go test ./...` 和 `node --check web/app.js`，检查后端行为与前端语法。下方写入示例适用于独立测试库。
+1. 在项目根目录运行 `go test ./...` 和 `node --check web/board/app.js`，检查后端行为与前端语法。下方写入示例适用于独立测试库。
 2. 按[构建指南](development.md)生成二进制文件。前端资源随程序编译，修改网页后也需重新构建并重启服务。反向代理应允许 SSE 持续传输并关闭事件流缓冲。
 3. 迁移同版本实例时，先停止源服务，再完整复制数据目录、服务配置、成员文件和外部题目文件。完整复制可保留 WAL 中的事务、成员身份、历史事件和签名密钥。限制备份访问权限。
 4. 在目标环境核对路径和公开地址，尤其注意启动时的成员同步和外部题目归档规则。使用副本启动，检查 `/healthz`、登录、比赛名称、题目数量及最近动态。核验完成前保留原目录和原程序，以便回退。

@@ -2,13 +2,13 @@
 
 [Home](../../README.md) · [简体中文](../zh-CN/development.md)
 
-The management frontend lives in admin/. Install locked dependencies with `npm ci --prefix admin`, then run `npm --prefix admin run build`. Commit the generated web/admin/ assets. The board loads separate vanilla JavaScript.
+The management frontend lives in frontend/admin/. Install locked dependencies with `npm ci --prefix frontend/admin`, then run `npm --prefix frontend/admin run build`. Commit the generated web/admin/ assets. The board loads separate vanilla JavaScript.
 
-Edit web/locales/ JSON files together. Keep numbered placeholders intact and register new language names in web/i18n.js. Use text nodes for user values. Run these checks before rebuilding.
+Edit web/locales/ JSON files together. Keep numbered placeholders intact and register new language names in web/shared/i18n.js. Use text nodes for user values. Run these checks before rebuilding.
 
 ```sh
-node admin/check-locales.mjs
-node --check web/app.js
+node scripts/check-locales.mjs
+node --check web/board/app.js
 go test ./...
 CGO_ENABLED=0 go build -o solvesync .
 ```

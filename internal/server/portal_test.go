@@ -1,6 +1,8 @@
-package main
+package server
 
 import (
+	"github.com/y1chu666/solvesync/internal/config"
+
 	"bytes"
 	"encoding/json"
 	"net/http"
@@ -17,7 +19,7 @@ func TestPortalLifecycle(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer st.Close()
-	p, e := newPortal(&Server{store: st, cfg: Config{DataDir: dir}, hub: newHub()})
+	p, e := newPortal(&Server{store: st, cfg: config.Config{DataDir: dir}, hub: newHub()})
 	if e != nil {
 		t.Fatal(e)
 	}

@@ -2,7 +2,7 @@ import tailwind from "@tailwindcss/vite";
 export default {
   plugins: [tailwind()],
   build: {
-    outDir: "../web/admin",
+    outDir: "../../web/admin",
     emptyOutDir: true,
     rollupOptions: {
       input: "main.tsx",

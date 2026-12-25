@@ -1,6 +1,8 @@
-package main
+package server
 
 import (
+	"github.com/y1chu666/solvesync/internal/config"
+
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -15,7 +17,7 @@ import (
 
 type Server struct {
 	store  *Store
-	cfg    Config
+	cfg    config.Config
 	hub    *Hub
 	secret []byte
 }

@@ -1,6 +1,8 @@
-package main
+package server
 
 import (
+	"github.com/y1chu666/solvesync/internal/config"
+
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -49,7 +51,7 @@ func parseTeamFile(path string) ([]teamMember, error) {
 	return out, nil
 }
 
-func issueLink(cfg Config, token string) {
+func issueLink(cfg config.Config, token string) {
 	link := strings.TrimRight(cfg.PublicURL, "/") + "/#t=" + token
 	path := filepath.Join(cfg.DataDir, "links.txt")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
@@ -67,7 +69,7 @@ func issueLink(cfg Config, token string) {
 }
 
 // syncTeam 按姓名同步成员配置：保留既有令牌，新成员生成令牌，配置中缺失的成员停用而不删除。
-func syncTeam(ctx context.Context, store *Store, cfg Config) {
+func syncTeam(ctx context.Context, store *Store, cfg config.Config) {
 	members, err := parseTeamFile(cfg.TeamFile)
 	if errors.Is(err, os.ErrNotExist) {
 		log.Printf("警告：成员文件 %s 不存在，跳过成员同步", cfg.TeamFile)
@@ -163,7 +165,7 @@ func syncTeam(ctx context.Context, store *Store, cfg Config) {
 	}
 }
 
-func rotateToken(ctx context.Context, store *Store, cfg Config, name string) error {
+func rotateToken(ctx context.Context, store *Store, cfg config.Config, name string) error {
 	name = strings.TrimSpace(name)
 	var token string
 	err := store.writeTx(ctx, func(conn *sql.Conn) error {

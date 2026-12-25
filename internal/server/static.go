@@ -1,17 +1,14 @@
-package main
+package server
 
 import (
 	"crypto/sha256"
-	"embed"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"path"
 	"strings"
-)
 
-//go:embed all:web
-var webFiles embed.FS
+	"github.com/y1chu666/solvesync/web"
+)
 
 var contentTypes = map[string]string{
 	".html":  "text/html; charset=utf-8",
@@ -40,7 +37,14 @@ func contentTypeFor(name string) string {
 }
 
 func readAsset(name string) ([]byte, bool) {
-	data, err := fs.ReadFile(webFiles, name)
+
+	switch name {
+	case "index.html", "app.js", "style.css":
+		name = "board/" + name
+	case "dialog.js", "favicon.svg", "footer.css", "footer.js", "i18n.css", "i18n.js":
+		name = "shared/" + name
+	}
+	data, err := web.Files.ReadFile(name)
 	if err != nil {
 		return nil, false
 	}
@@ -56,10 +60,10 @@ func serveStatic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cleaned := path.Clean("/" + r.URL.Path)
-	asset := "web" + cleaned
+	asset := strings.TrimPrefix(cleaned, "/")
 	data, ok := readAsset(asset)
 	if !ok || cleaned == "/" {
-		asset = "web/index.html"
+		asset = "index.html"
 		data, ok = readAsset(asset)
 	}
 	if !ok {
