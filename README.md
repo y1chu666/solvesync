@@ -8,6 +8,26 @@ SolveSync is a self-hosted workspace for teams in CTFs, programming contests and
 
 [GitHub](https://github.com/y1chu666/solvesync) · [Deployment](docs/en/deployment.md) · [User guide](docs/en/usage.md) · [API](docs/en/api.md)
 
+## Screenshots
+
+### Contest board
+
+See who is working together, follow recent solves and reopens, and review your own results.
+
+![Contest board](docs/en/images/board.webp)
+
+### Contest manager
+
+Find live, upcoming and past contests by team or event name.
+
+![Contest manager](docs/en/images/manager.webp)
+
+### Challenge management
+
+Captains can assign credit for a solve or reopen a challenge marked solved by mistake.
+
+![Challenge management](docs/en/images/challenges.webp)
+
 ## Quick start
 
 Use the Go toolchain specified in [go.mod](go.mod). The built management UI is included. Run from the repository root on a fresh installation. For existing installations, reuse your configuration.

@@ -15,3 +15,5 @@
 
 /configs/*.json
 !/configs/*.example.json
+
+/AGENTS.md

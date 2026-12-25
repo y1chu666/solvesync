@@ -8,6 +8,26 @@ SolveSync 是一个自托管的团队竞赛协作平台。赛前安排比赛和�
 
 [GitHub · y1chu666/solvesync](https://github.com/y1chu666/solvesync) · [部署指南](docs/zh-CN/deployment.md) · [使用指南](docs/zh-CN/usage.md) · [接口参考](docs/zh-CN/api.md)
 
+## 项目展示
+
+### 比赛看板
+
+按题型查看队友的分工与解题进度，在右侧查看解出、还原动态和个人战绩。
+
+![比赛看板](docs/zh-CN/images/board.webp)
+
+### 比赛管理
+
+按队名或比赛名称查找进行中、即将开始和已结束的比赛。
+
+![比赛管理](docs/zh-CN/images/manager.webp)
+
+### 题目管理
+
+队长可以指定解题人，也可以将误标为已解出的题目还原。
+
+![题目管理](docs/zh-CN/images/challenges.webp)
+
 ## 快速开始
 
 使用满足 [go.mod](go.mod) 版本要求的 Go 工具链，在项目根目录运行以下命令。仓库已包含编译后的管理页面。
