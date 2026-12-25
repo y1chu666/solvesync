@@ -1195,3 +1195,28 @@ function bindEvents() {
 
 bindEvents();
 boot();
+
+function bindBoardTheme() {
+  const button = document.getElementById("board-theme");
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  const modes = ["auto", "light", "dark"];
+  const names = ["跟随系统", "浅色", "深色"];
+  let index = 0;
+  try {
+    index = Math.max(0, modes.indexOf(localStorage.getItem("board-theme")));
+  } catch {}
+  function apply() {
+    document.documentElement.dataset.boardTheme = index ? modes[index] : (system.matches ? "dark" : "light");
+    button.dataset.mode = modes[index];
+    button.title = "当前为" + names[index] + "，切换至" + names[(index + 1) % 3];
+    button.setAttribute("aria-label", button.title);
+  }
+  button.addEventListener("click", () => {
+    index = (index + 1) % modes.length;
+    apply();
+    try { localStorage.setItem("board-theme", modes[index]); } catch {}
+  });
+  system.addEventListener("change", apply);
+  apply();
+}
+bindBoardTheme();

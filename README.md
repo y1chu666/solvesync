@@ -4,7 +4,7 @@
 
 SolveSync 是一个自托管的团队竞赛协作平台。赛前安排比赛和分发成员链接，赛中同步认领、解出和还原记录，赛后查看个人战绩与比赛动态。适合 CTF、算法竞赛及其他按题目分工的团队比赛。
 
-[GitHub · y1chu666](https://github.com/y1chu666) · [部署指南](docs/deployment.md) · [使用指南](docs/usage.md) · [接口参考](docs/api.md)
+[GitHub · y1chu666/solvesync](https://github.com/y1chu666/solvesync) · [部署指南](docs/deployment.md) · [使用指南](docs/usage.md) · [接口参考](docs/api.md)
 
 ## 快速开始
 
