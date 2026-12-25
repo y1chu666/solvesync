@@ -297,3 +297,50 @@ output {
   padding: 14px;
   color: var(--muted);
 }
+
+.tools,
+.link-row,
+.detail-link {
+  flex-wrap: wrap;
+}
+dialog button,
+.auth button {
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
+}
+header nav > .icon,
+header nav > span {
+  flex-shrink: 0;
+}
+
+.footer-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.footer-heading button {
+  padding: 0;
+  color: var(--muted);
+  border: 0;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+}
+.footer-help {
+  width: min(94vw, 510px);
+}
+.footer-help pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  background: var(--soft);
+  padding: 14px;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+.footer-help code,
+.footer-warning {
+  color: var(--muted);
+  font-size: 13px;
+}

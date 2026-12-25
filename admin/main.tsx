@@ -39,6 +39,8 @@ import {
   date,
 } from "./forms.js";
 import "./main.css";
+const localeService = (window as any).i18n;
+const translate = localeService.t;
 type Game = {
   ID: string;
   Title: string;
@@ -76,17 +78,21 @@ async function download(g: Game) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 function remove(g: Game, refresh: () => void) {
-  openPanel("删除比赛");
+  openPanel(translate("删除比赛"));
   const hint = document.createElement("p");
-  hint.textContent =
-    "比赛入口和登录链接将失效。请输入「" + g.Title + "」确认删除。";
+  hint.textContent = translate("删除提示", g.Title);
   panel.append(hint);
-  const f = form(panel, [["confirm", "比赛名称"]], "确认删除", async (data) => {
-    if (data.confirm !== g.Title) throw Error("比赛名称不匹配");
-    await api("delete", { id: g.ID, confirm: data.confirm });
-    modal.close();
-    refresh();
-  });
+  const f = form(
+    panel,
+    [["confirm", translate("比赛名称")]],
+    translate("确认删除"),
+    async (data) => {
+      if (data.confirm !== g.Title) throw Error(translate("比赛名称不匹配"));
+      await api("delete", { id: g.ID, confirm: data.confirm });
+      modal.close();
+      refresh();
+    },
+  );
   f.querySelector(".primary").classList.add("danger");
 }
 function Row({ g, refresh }: { g: Game; refresh: () => void }) {
@@ -111,34 +117,43 @@ function Row({ g, refresh }: { g: Game; refresh: () => void }) {
             <strong className="truncate text-base">{g.Title}</strong>
             <span className={badge({ tone: phase })}>
               <Icon size={13} />
-              {labels[phase]}
+              {translate(labels[phase])}
             </span>
           </div>
           <div className="mt-1.5 text-muted text-xs flex items-center gap-2">
             <Users size={14} />
-            <span className="truncate">{g.Team || "未设置队名"}</span>
+            <span className="truncate">
+              {g.Team || translate("未设置队名")}
+            </span>
             <span>·</span>
             <span className="truncate">{g.Owner}</span>
           </div>
           <div className="md:hidden text-muted text-xs mt-2">
-            {g.Start ? date(g.Start) : "原看板"}{" "}
+            {g.Start ? date(g.Start) : translate("原看板")}{" "}
             {g.End ? " – " + date(g.End) : ""}
           </div>
         </div>
         <div className="hidden md:flex w-55 gap-3 text-muted text-xs items-center tabular-nums">
           <CalendarDays size={16} />
           <div>
-            {g.Start ? date(g.Start) : "原看板"}
-            {g.End > 0 && <div className="mt-1">至 {date(g.End)}</div>}
+            {g.Start ? date(g.Start) : translate("原看板")}
+            {g.End > 0 && (
+              <div className="mt-1">
+                {translate("至")} {date(g.End)}
+              </div>
+            )}
           </div>
         </div>
         <span className="hidden sm:flex text-muted items-center gap-1 text-sm">
-          查看详情
+          {translate("查看详情")}
           <ChevronRight size={15} />
         </span>
       </button>
       <Menu.Root>
-        <Menu.Trigger className="icon" aria-label={g.Title + " 更多操作"}>
+        <Menu.Trigger
+          className="icon"
+          aria-label={g.Title + " · " + translate("更多操作")}
+        >
           <Ellipsis size={19} />
         </Menu.Trigger>
         <Menu.Portal>
@@ -155,18 +170,18 @@ function Row({ g, refresh }: { g: Game; refresh: () => void }) {
                 onSelect={() => editGame(g).catch((e) => error(e.message))}
               >
                 <Pencil />
-                编辑比赛
+                {translate("编辑比赛")}
               </Menu.Item>
             )}
             <Menu.Item
               onSelect={() => download(g).catch((e) => error(e.message))}
             >
               <Download />
-              导出配置
+              {translate("导出配置")}
             </Menu.Item>
             <Menu.Item className="danger" onSelect={() => remove(g, refresh)}>
               <Trash2 />
-              删除比赛
+              {translate("删除比赛")}
             </Menu.Item>
           </Menu.Content>
         </Menu.Portal>
@@ -175,6 +190,12 @@ function Row({ g, refresh }: { g: Game; refresh: () => void }) {
   );
 }
 function App() {
+  const [locale, setLocale] = useState(localeService.locale);
+  useEffect(() => {
+    const update = () => setLocale(localeService.locale);
+    addEventListener("localechange", update);
+    return () => removeEventListener("localechange", update);
+  }, []);
   const [data, set] = useState<Data>(null),
     [q, query] = useState(""),
     [tab, select] = useState(0);
@@ -208,22 +229,29 @@ function App() {
     return () => mq.removeEventListener("change", sync);
   }, [theme]);
   useEffect(() => {
+    document.title = translate("比赛管理");
     if (!data) return;
     if (data.actor)
       actions(data.actor, data.users, profile.current, tools.current, refresh);
     else {
+      const old = Array.from(login.current.querySelectorAll("input")).map(
+        (input) => input.value,
+      );
       login.current.replaceChildren();
       form(
         login.current,
         data.setup ? [password] : [username, password],
-        data.setup ? "创建 root 账号" : "登录",
+        data.setup ? translate("创建 root 账号") : translate("登录"),
         async (fields) => {
           await api(data.setup ? "setup" : "login", fields);
           await refresh();
         },
       );
+      login.current.querySelectorAll("input").forEach((input, i) => {
+        input.value = old[i] ?? "";
+      });
     }
-  }, [data]);
+  }, [data, locale]);
   const games = (data?.games || [])
     .filter((g) =>
       [g.Title, g.Team, g.Owner]
@@ -240,11 +268,22 @@ function App() {
           <span className="grid size-8 rounded-lg bg-indigo-600 place-items-center text-white">
             <Trophy size={18} />
           </span>
-          <strong className="text-base mr-auto">比赛管理</strong>
+          <strong className="text-base mr-auto truncate">
+            {translate("比赛管理")}
+          </strong>
+          {React.createElement("language-picker")}
           <button
             className="icon"
-            aria-label={"主题：" + theme}
-            title={"主题：" + theme}
+            aria-label={
+              translate("主题") +
+              " · " +
+              translate(theme === "系统" ? "跟随系统" : theme)
+            }
+            title={
+              translate("主题") +
+              " · " +
+              translate(theme === "系统" ? "跟随系统" : theme)
+            }
             onClick={() =>
               change(
                 theme === "系统" ? "浅色" : theme === "浅色" ? "深色" : "系统",
@@ -257,7 +296,7 @@ function App() {
         </nav>
       </header>
       {!data ? (
-        <p className="text-center mt-20">正在加载…</p>
+        <p className="text-center mt-20">{translate("正在加载…")}</p>
       ) : !data.actor ? (
         <main className="flex flex-1 items-center justify-center px-4 py-12 auth">
           <motion.div
@@ -268,11 +307,15 @@ function App() {
             <div className="size-11 grid place-items-center bg-indigo-500/10 text-indigo-500 rounded-xl mb-6">
               <Trophy />
             </div>
-            <h1>{data.setup ? "设置 root 密码" : "登录比赛管理"}</h1>
+            <h1>
+              {data.setup
+                ? translate("设置 root 密码")
+                : translate("登录比赛管理")}
+            </h1>
             <p className="mt-2 mb-7">
               {data.setup
-                ? "首次使用，请为系统管理员设置密码。"
-                : "使用管理账号安排比赛与查看战绩。"}
+                ? translate("首次使用，请为系统管理员设置密码。")
+                : translate("使用管理账号安排比赛与查看战绩。")}
             </p>
             <div ref={login} />
           </motion.div>
@@ -280,14 +323,14 @@ function App() {
       ) : (
         <main className="w-full max-w-6xl mx-auto px-5 py-10 flex-1">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="mr-auto">我的比赛</h1>
+            <h1 className="mr-auto">{translate("我的比赛")}</h1>
             <div
               className="flex gap-2 max-sm:order-last max-sm:w-full"
               ref={tools}
             />
             <button className="primary" onClick={() => createGame()}>
               <Plus size={16} />
-              新建比赛
+              {translate("新建比赛")}
             </button>
           </div>
           <div className="flex items-center justify-between gap-3 flex-wrap mt-9 mb-4">
@@ -299,7 +342,7 @@ function App() {
                   className="px-2 sm:px-4 py-2 rounded-lg text-muted text-[13px] aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-sm whitespace-nowrap"
                   onClick={() => select(i)}
                 >
-                  {label}{" "}
+                  {translate(label)}{" "}
                   <span className="text-xs opacity-70">
                     {i
                       ? games.filter((g) => status(g) === i).length
@@ -313,7 +356,7 @@ function App() {
               <input
                 className="pl-9!"
                 type="search"
-                placeholder="搜索比赛、队伍或管理者"
+                placeholder={translate("搜索比赛、队伍或管理者")}
                 value={q}
                 onChange={(e) => query(e.target.value)}
               />
@@ -326,9 +369,7 @@ function App() {
             {!visible.length && (
               <div className="text-center py-20 text-muted">
                 <CalendarDays className="mx-auto mb-3" size={28} />
-                {q
-                  ? "未找到匹配的比赛"
-                  : "暂无" + (tab ? labels[tab] + "的" : "") + "比赛"}
+                {q ? translate("未找到匹配的比赛") : translate("暂无比赛")}
               </div>
             )}
           </article>
@@ -337,4 +378,6 @@ function App() {
     </MotionConfig>
   );
 }
-createRoot(document.getElementById("identity")).render(<App />);
+localeService.ready.then(() =>
+  createRoot(document.getElementById("identity")).render(<App />),
+);

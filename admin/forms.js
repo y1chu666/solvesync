@@ -1,6 +1,24 @@
 "use strict";
 
+const translate = window.i18n.t;
+const errors = new Map([
+  ["密码校验失败或请求过于频繁", "登录错误"],
+  ["当前密码错误或请求过于频繁", "登录错误"],
+  ["账号或密码错误，或请求过于频繁", "登录错误"],
+  ["请检查名称、密码长度、时间范围及成员是否重复", "检查设置"],
+  ["新密码须与原密码不同，长度为 至少 8 个字符，最多 256 字节", "密码要求"],
+  ["仅限 root", "没有权限执行该操作"],
+  ["无比赛管理权限", "没有权限执行该操作"],
+  ["账号已变更", "会话已过期"],
+  ["请登录", "会话已过期"],
+  ["请求格式错误", "请求内容无效，请检查输入"],
+  ["比赛名称不匹配或删除失败", "比赛名称不匹配"],
+  ["请求来源无效", "没有权限执行该操作"],
+  ["会话创建失败", "登录失败，请稍后重试。"],
+  ["比赛暂不可用", "操作失败"],
+]);
 const modal = document.querySelector("dialog");
+const panelDismiss = bindDismiss(modal);
 const panel = modal.querySelector("section");
 
 const notice = document.querySelector("output");
@@ -22,7 +40,10 @@ async function api(action, data = {}) {
   if (response.status === 401 && action !== "login") location.reload();
   if (response.ok && action === "export") return response.blob();
   const value = await response.json();
-  if (!response.ok) throw Error(value.error);
+  if (!response.ok)
+    throw Error(
+      translate(errors.get(value.error) ?? value.error ?? "操作失败"),
+    );
   return value;
 }
 function add(parent, tag, text = "", cls = "") {
@@ -50,7 +71,8 @@ function openPanel(title) {
   panel.replaceChildren();
   const bar = add(panel, "div", "", "tools");
   add(bar, "h2", title);
-  button(bar, "关闭", () => modal.close());
+  button(bar, translate("关闭"), panelDismiss.dismiss);
+  queueMicrotask(panelDismiss.capture);
   if (!modal.open) modal.showModal();
 }
 modal.onclose = () => panel.replaceChildren();
@@ -58,22 +80,28 @@ function form(parent, fields, submit, save) {
   const f = add(parent, "form");
   for (const [name, label, type = "text"] of fields) {
     if (name === "members") {
-      const group = add(f, "div", "队员（可选）");
+      const group = add(f, "div", translate("队员（可选）"));
       const rows = add(group, "div");
       f.addMember = (value = "") => {
         const row = add(rows, "div", "", "member-line");
         const item = add(row, "input");
         item.name = "player";
-        item.placeholder = "队员名称";
+        item.placeholder = translate("队员名称");
         item.value = value;
-        button(row, "移除", () => row.remove());
+        button(row, translate("移除"), () => row.remove());
         if (!value) item.focus();
       };
-      button(group, "＋ 添加队员", () => f.addMember());
+      button(group, translate("＋ 添加队员"), () => f.addMember());
       continue;
     }
     const input = add(
-      add(f, "label", label),
+      add(
+        f,
+        "label",
+        (name === "password" && label === password[1]) || label === username[1]
+          ? translate(label)
+          : label,
+      ),
       type === "area" ? "textarea" : "input",
     );
     input.name = name;
@@ -87,14 +115,17 @@ function form(parent, fields, submit, save) {
       eye.type = "button";
       eye.innerHTML =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3L21 21"/></svg>';
-      eye.title = "显示密码";
+      eye.title = translate("显示密码");
       eye.setAttribute("aria-label", eye.title);
       eye.onmousedown = (event) => event.preventDefault();
       eye.onclick = () => {
         const start = input.selectionStart,
           end = input.selectionEnd;
         input.type = input.type === "password" ? "text" : "password";
-        eye.title = input.type === "password" ? "显示密码" : "隐藏密码";
+        eye.title =
+          input.type === "password"
+            ? translate("显示密码")
+            : translate("隐藏密码");
         eye.setAttribute("aria-label", eye.title);
         input.focus();
         input.setSelectionRange(start, end);
@@ -123,8 +154,8 @@ function form(parent, fields, submit, save) {
 const password = ["password", "密码（至少 8 个字符）", "password"];
 const username = ["name", "账号"];
 function showLinks(links) {
-  openPanel("成员登录链接");
-  add(panel, "p", "可在比赛详情中再次查看和复制登录链接。");
+  openPanel(translate("成员登录链接"));
+  add(panel, "p", translate("可在比赛详情中再次查看和复制登录链接。"));
   for (const [name, path] of Object.entries(links)) {
     const row = add(panel, "div", "", "row");
     row.classList.add("link-row");
@@ -133,25 +164,33 @@ function showLinks(links) {
     field.readOnly = true;
     field.value = location.origin + path;
     field.onclick = () => field.select();
-    button(row, "复制", async (btn) => {
+    button(row, translate("复制"), async (btn) => {
       await navigator.clipboard.writeText(field.value);
-      btn.textContent = "已复制";
+      btn.textContent = translate("已复制");
     });
   }
 }
 function createGame() {
-  openPanel("新建比赛");
+  openPanel(translate("新建比赛"));
   form(
     panel,
     [
-      ["title", "比赛名称"],
-      ["team", "队名"],
-      ["start", "开始时间（本地）", "datetime-local"],
-      ["end", "结束时间（本地）", "datetime-local"],
-      ["captain", "队长"],
-      ["members", "队员（每行一名，可留空）", "area"],
+      ["title", translate("比赛名称")],
+      ["team", translate("队名")],
+      [
+        "start",
+        translate("开始时间") + " · " + translate("本地时间"),
+        "datetime-local",
+      ],
+      [
+        "end",
+        translate("结束时间") + " · " + translate("本地时间"),
+        "datetime-local",
+      ],
+      ["captain", translate("队长")],
+      ["members", translate("队员（可选）"), "area"],
     ],
-    "创建比赛并生成链接",
+    translate("创建比赛并生成链接"),
     async (data) => {
       for (const k of ["start", "end"]) data[k] = Date.parse(data[k]) / 1000;
       data.members = data.members
@@ -165,20 +204,20 @@ function createGame() {
   );
 }
 function accounts(users) {
-  openPanel("管理账号");
+  openPanel(translate("管理账号"));
   const accountForm = form(
     panel,
     [username, password],
-    "新增账号",
+    translate("新增账号"),
     async (data) => {
       await api("add", data);
-      openPanel("账号已创建");
-      add(panel, "p", "账号 " + data.name + " 的密码仅在此处提供一次。");
-      button(panel, "复制账号和密码", async (btn) => {
+      openPanel(translate("账号已创建"));
+      add(panel, "p", translate("一次密码", data.name));
+      button(panel, translate("复制账号和密码"), async (btn) => {
         await navigator.clipboard.writeText(data.name + "\n" + data.password);
-        btn.textContent = "已复制";
+        btn.textContent = translate("已复制");
       });
-      button(panel, "返回账号管理", async () =>
+      button(panel, translate("返回账号管理"), async () =>
         accounts((await api("list")).users),
       );
       await home();
@@ -196,30 +235,35 @@ function accounts(users) {
   }
   field.value = "";
   const actions = add(accountForm, "div", "", "row");
-  button(actions, "生成密码", generate);
-  button(actions, "复制密码", async () =>
+  button(actions, translate("生成密码"), generate);
+  button(actions, translate("复制密码"), async () =>
     navigator.clipboard.writeText(field.value),
   );
   accountForm.insertBefore(actions, accountForm.querySelector(".primary"));
   for (const [name, enabled] of Object.entries(users)) {
     const row = add(panel, "div", "", "row");
     add(row, "div", name);
-    button(row, "重设密码", () => {
-      openPanel("重设密码 · " + name);
-      form(panel, [password], "保存并注销该账号的会话", async (data) => {
-        await api("password", { ...data, name });
-        location.reload();
-      });
+    button(row, translate("重设密码"), () => {
+      openPanel(translate("重设密码") + " · " + name);
+      form(
+        panel,
+        [password],
+        translate("保存并注销该账号的会话"),
+        async (data) => {
+          await api("password", { ...data, name });
+          location.reload();
+        },
+      );
     });
     if (name !== "root")
-      button(row, enabled ? "停用" : "启用", async () => {
+      button(row, enabled ? translate("停用") : translate("启用"), async () => {
         await api(enabled ? "disable" : "enable", { name });
         accounts((await api("list")).users);
       });
   }
 }
 const date = (t) =>
-  new Date(t * 1000).toLocaleString("zh-CN", { hour12: false });
+  new Date(t * 1000).toLocaleString(window.i18n.locale, { hour12: false });
 async function detail(g) {
   const id = g.ID;
   const s = await api("detail", { id });
@@ -229,37 +273,47 @@ async function detail(g) {
     panel,
     "p",
     (s.teamName || g.Team) +
-      " · 已解出 " +
+      " · " +
+      translate("已解出") +
+      " " +
       tasks.filter((t) => t.status === "solved").length +
       " / " +
       tasks.length,
   );
-  add(panel, "h3", "参赛成员");
+  add(panel, "h3", translate("参赛成员"));
   for (const m of s.members || []) {
     const row = add(panel, "div", "", "row");
-    add(row, "div", m.name + (m.role === "captain" ? " · 队长" : ""));
+    add(
+      row,
+      "div",
+      m.name + (m.role === "captain" ? " · " + translate("队长") : ""),
+    );
     const path = s.links?.[m.name];
     if (m.active && path) {
       row.classList.add("detail-link");
       const url = add(row, "input", "", "member-url");
       url.readOnly = true;
       url.value = location.origin + path;
-      url.setAttribute("aria-label", m.name + " 登录链接");
-      button(row, "复制", async (btn) => {
+      url.setAttribute("aria-label", m.name + " · " + translate("登录链接"));
+      button(row, translate("复制"), async (btn) => {
         await navigator.clipboard.writeText(url.value);
-        btn.textContent = "已复制";
+        btn.textContent = translate("已复制");
       });
-    } else if (m.active) add(row, "small", "旧链接未保存");
+    } else if (m.active) add(row, "small", translate("旧链接未保存"));
     if (m.active && !ended(g))
-      button(row, "重置链接", () => {
-        openPanel("重置登录链接 · " + m.name);
-        add(panel, "p", "原链接及现有登录会话将失效。请输入当前管理账号密码。");
-        form(panel, [password], "确认重置", async (data) =>
+      button(row, translate("重置链接"), () => {
+        openPanel(translate("重置链接") + " · " + m.name);
+        add(
+          panel,
+          "p",
+          translate("原链接及现有登录会话将失效。请输入当前管理账号密码。"),
+        );
+        form(panel, [password], translate("确认重置"), async (data) =>
           showLinks(await api("rotate", { ...data, id, name: m.name })),
         );
       });
   }
-  add(panel, "h3", "题目与解题记录");
+  add(panel, "h3", translate("题目与解题记录"));
   for (const t of tasks) {
     const row = add(panel, "div", "", "row");
     add(row, "div", t.category + " / " + t.title);
@@ -268,10 +322,10 @@ async function detail(g) {
       t.solvedBy ? "b" : "small",
       t.solvedBy
         ? t.solvedBy + " · " + date(t.solvedAt)
-        : (t.claims || []).join("、") || "未开始",
+        : (t.claims || []).join(", ") || translate("未开始"),
     );
   }
-  add(panel, "h3", "最近动态");
+  add(panel, "h3", translate("最近动态"));
   for (const e of s.recent || [])
     add(
       panel,
@@ -279,7 +333,9 @@ async function detail(g) {
       date(e.at) +
         "　" +
         e.by +
-        (e.type === "solved" ? " 解出了 " : " 还原了 ") +
+        " " +
+        (e.type === "solved" ? translate("解出了") : translate("还原了")) +
+        " " +
         e.title,
     );
 }
@@ -287,21 +343,53 @@ let refresh;
 function home() {
   return refresh();
 }
+function footerHelp() {
+  const help = add(document.body, "dialog", "", "footer-help");
+  const section = add(help, "section");
+  const bar = add(section, "div", "", "tools");
+  const title = add(bar, "h2", translate("页脚帮助"));
+  title.id = "footer-help-title";
+  help.setAttribute("aria-labelledby", title.id);
+  button(bar, translate("关闭"), () => help.close());
+  add(section, "h3", translate("页脚标签"));
+  add(
+    section,
+    "code",
+    "div · p · span · small · br · b · strong · i · em · a[href] · img[src, alt]",
+  );
+  add(section, "p", translate("页脚说明"));
+  add(section, "p", translate("页脚示例"));
+  const example = '<a href="https://example.com">Example Team</a>';
+  add(section, "pre", example);
+  button(
+    section,
+    translate("复制"),
+    async (btn) => {
+      await navigator.clipboard.writeText(example);
+      btn.textContent = translate("已复制");
+    },
+    true,
+  );
+  bindDismiss(help);
+  help.onclose = () => help.remove();
+  help.showModal();
+}
+
 function actions(actor, users, identity, tools, update) {
   refresh = update;
   identity.replaceChildren();
   tools.replaceChildren();
   const accountMenu = menu(identity, actor + " ▾");
   if (actor !== "root")
-    button(accountMenu, "修改账号名称", () => {
-      openPanel("修改账号名称");
+    button(accountMenu, translate("修改账号名称"), () => {
+      openPanel(translate("修改账号名称"));
       form(
         panel,
         [
-          ["name", "新账号名称"],
-          ["current", "当前密码", "password"],
+          ["name", translate("新账号名称")],
+          ["current", translate("当前密码"), "password"],
         ],
-        "保存",
+        translate("保存"),
         async (data) => {
           await api("rename", data);
           modal.close();
@@ -309,19 +397,19 @@ function actions(actor, users, identity, tools, update) {
         },
       );
     });
-  button(accountMenu, "修改密码", () => {
-    openPanel("修改密码");
+  button(accountMenu, translate("修改密码"), () => {
+    openPanel(translate("修改密码"));
     form(
       panel,
       [
-        ["current", "当前密码", "password"],
-        ["password", "新密码（至少 8 个字符）", "password"],
-        ["repeat", "确认新密码", "password"],
+        ["current", translate("当前密码"), "password"],
+        ["password", translate("新密码（至少 8 个字符）"), "password"],
+        ["repeat", translate("确认新密码"), "password"],
       ],
-      "保存并重新登录",
+      translate("保存并重新登录"),
       async (data) => {
         if (data.password !== data.repeat)
-          throw Error("两次输入的新密码不一致");
+          throw Error(translate("两次输入的新密码不一致"));
         await api("selfPassword", {
           current: data.current,
           password: data.password,
@@ -330,24 +418,20 @@ function actions(actor, users, identity, tools, update) {
       },
     );
   });
-  button(accountMenu, "退出", async () => {
+  button(accountMenu, translate("退出"), async () => {
     await api("logout");
     location.reload();
   });
 
   if (actor === "root")
-    button(tools, "站点设置", async () => {
+    button(tools, translate("站点设置"), async () => {
       const html = await fetch("/site-footer").then((r) => r.json());
-      openPanel("站点设置");
-      add(
-        panel,
-        "p",
-        "自定义内容显示在 GitHub 项目地址下方。支持文字、链接、图片、加粗和斜体。链接与图片请使用完整的 HTTP 或 HTTPS 地址。",
-      );
+      openPanel(translate("站点设置"));
+
       const f = form(
         panel,
-        [["title", "页脚 HTML", "area"]],
-        "保存",
+        [["title", translate("页脚 HTML"), "area"]],
+        translate("保存"),
         async (data) => {
           await api("footer", data);
           location.reload();
@@ -355,11 +439,30 @@ function actions(actor, users, identity, tools, update) {
       );
       const preview = add(panel, "div", "", "footer-preview");
       const field = f.elements.title;
+      const heading = add(f, "div", "", "footer-heading");
+      field.id = "footer-html";
+      field.parentElement.replaceWith(heading);
+      const label = add(heading, "label", translate("页脚 HTML"));
+      label.htmlFor = field.id;
+      const help = add(heading, "button");
+      help.type = "button";
+      help.title = translate("页脚帮助");
+      help.setAttribute("aria-label", help.title);
+      help.setAttribute("aria-haspopup", "dialog");
+      help.innerHTML =
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 1 1 4.6 2.5Q12 12.5 12 14M12 17h.01"/></svg>';
+      help.onclick = footerHelp;
+      heading.after(field);
+      const warning = add(panel, "p", translate("页脚过滤"), "footer-warning");
+      warning.setAttribute("role", "status");
       field.value = html;
-      field.oninput = () => renderFooter(preview, field.value);
+      field.oninput = () => {
+        warning.hidden = !renderFooter(preview, field.value);
+      };
       field.oninput();
     });
-  if (actor === "root") button(tools, "账号管理", () => accounts(users));
+  if (actor === "root")
+    button(tools, translate("账号管理"), () => accounts(users));
 }
 function menu(parent, label) {
   const box = add(parent, "details");
@@ -368,6 +471,14 @@ function menu(parent, label) {
   items.onclick = () => (box.open = false);
   return items;
 }
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+  const box = document.querySelector("header details[open]");
+  if (box) {
+    box.open = false;
+    box.querySelector("summary").focus();
+  }
+});
 document.addEventListener("click", (event) => {
   for (const box of document.querySelectorAll("details[open]")) {
     if (!box.contains(event.target)) box.open = false;
@@ -386,23 +497,19 @@ async function editGame(g) {
   const state = await api("detail", { id: g.ID });
   const members = state.members.filter((m) => m.active);
   const upcoming = g.Start > Date.now() / 1000;
-  openPanel("编辑比赛");
-  add(
-    panel,
-    "p",
-    "从名单中移除成员会使其链接和会话失效，历史解题记录保留。更换队长时，请将原队长加入队员名单以保留其资格。",
-  );
+  openPanel(translate("编辑比赛"));
+  add(panel, "p", translate("名单说明"));
   const fields = [
-    ["title", "比赛名称"],
-    ["team", "队名"],
+    ["title", translate("比赛名称")],
+    ["team", translate("队名")],
   ];
-  if (upcoming) fields.push(["start", "开始时间", "datetime-local"]);
+  if (upcoming) fields.push(["start", translate("开始时间"), "datetime-local"]);
   fields.push(
-    ["end", "结束时间", "datetime-local"],
-    ["captain", "队长"],
-    ["members", "队员（每行一名）", "area"],
+    ["end", translate("结束时间"), "datetime-local"],
+    ["captain", translate("队长")],
+    ["members", translate("队员（可选）"), "area"],
   );
-  const f = form(panel, fields, "保存修改", async (data) => {
+  const f = form(panel, fields, translate("保存修改"), async (data) => {
     data.start = upcoming ? Date.parse(data.start) / 1000 : g.Start;
     data.end = data.end ? Date.parse(data.end) / 1000 : 0;
     data.members = data.members
@@ -414,7 +521,7 @@ async function editGame(g) {
     );
     if (
       removed.length &&
-      !confirm("确认移除 " + removed.map((m) => m.name).join("、") + "？")
+      !confirm(translate("确认移除", removed.map((m) => m.name).join(", ")))
     )
       return;
     const links = await api("edit", { ...data, id: g.ID });
