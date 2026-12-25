@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -11,9 +12,7 @@ import (
 )
 
 type importBody struct {
-	ContestName *string       `json:"contestName"`
-	TeamName    *string       `json:"teamName"`
-	Problems    []problemItem `json:"problems"`
+	Problems []problemItem `json:"problems"`
 }
 
 func (s *Server) handleImport(w http.ResponseWriter, r *http.Request, viewer *User) {
@@ -31,24 +30,17 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request, viewer *Us
 		return
 	}
 	var body importBody
-	if strings.HasPrefix(strings.TrimSpace(string(raw)), "[") {
-		err = json.Unmarshal(raw, &body.Problems)
+	raw = bytes.TrimSpace(raw)
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if bytes.HasPrefix(raw, []byte("[")) {
+		err = decoder.Decode(&body.Problems)
 	} else {
-		err = json.Unmarshal(raw, &body)
+		err = decoder.Decode(&body)
 	}
-	if err != nil || body.Problems == nil {
+	if err != nil || body.Problems == nil || decoder.Decode(new(any)) != io.EOF {
 		writeError(w, 400, "bad_request")
 		return
-	}
-	names := map[string]*string{"contestName": body.ContestName, "teamName": body.TeamName}
-	for _, v := range names {
-		if v != nil {
-			*v = strings.TrimSpace(*v)
-			if !validLabel(*v) {
-				writeError(w, 400, "invalid_input")
-				return
-			}
-		}
 	}
 	for i := range body.Problems {
 		p := &body.Problems[i]
@@ -63,17 +55,6 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request, viewer *Us
 	var added, version int64
 	var event Event
 	err = s.store.writeTx(ctx, func(conn *sql.Conn) error {
-		changed := false
-		for key, value := range names {
-			if value == nil {
-				continue
-			}
-			n, err := importExec(ctx, conn, "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE meta.value<>excluded.value", key, *value)
-			if err != nil {
-				return err
-			}
-			changed = changed || n > 0
-		}
 		now := time.Now().Unix()
 		// 接口新增的题目与手动新增的题目共用来源，避免文件同步将其归档。
 		for _, p := range body.Problems {
@@ -84,7 +65,7 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request, viewer *Us
 			added += n
 		}
 		var err error
-		if added == 0 && !changed {
+		if added == 0 {
 			version, err = getVersion(ctx, conn)
 			return err
 		}

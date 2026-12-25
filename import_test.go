@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -22,7 +23,20 @@ func TestIncrementalImport(t *testing.T) {
 			t.Fatalf("%d %s", w.Code, w.Body.String())
 		}
 	}
-	batch := `{"contestName":"CTF","teamName":"Team","problems":[{"category":"Web","title":"A"},{"category":"Web","title":"A"}]}`
+	for _, payload := range []string{
+		`{"contestName":"Other","problems":[{"category":"Web","title":"Rejected"}]}`,
+		`{"teamName":"Other","problems":[]}`,
+		`{"contestName":null,"problems":[]}`,
+		`[{"category":"Web","title":"Rejected","teamName":"Other"}]`,
+		`{"problems":[]} {}`,
+	} {
+		w := httptest.NewRecorder()
+		s.handleImport(w, httptest.NewRequest("POST", "/api/challenges/import", strings.NewReader(payload)), u)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("import %s: got %d, want 400", payload, w.Code)
+		}
+	}
+	batch := `{"problems":[{"category":"Web","title":"A"},{"category":"Web","title":"A"}]}`
 	send(batch, 200)
 	read := func() State {
 		st, err := buildState(context.Background(), store.db, u)
@@ -50,7 +64,7 @@ func TestIncrementalImport(t *testing.T) {
 	u.Role = "member"
 	send(batch, 403)
 	st := read()
-	if len(st.Challenges) != 2 || st.ContestName != "CTF" || st.TeamName != "Team" || st.Challenges[0].Status != "solved" || st.Challenges[0].SolvedBy != "Alex" {
+	if len(st.Challenges) != 2 || st.ContestName != "" || st.TeamName != "" || st.Challenges[0].Status != "solved" || st.Challenges[0].SolvedBy != "Alex" {
 		t.Fatal(st)
 	}
 }

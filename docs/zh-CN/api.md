@@ -7,10 +7,10 @@
 队长登录后携带会话 Cookie，向 `POST /api/challenges/import` 提交 JSON（最多 1 MiB），无需 baseVersion。
 
 ```json
-{"contestName":"Example CTF","teamName":"Example Team","problems":[{"category":"Web","title":"Welcome"}]}
+{"problems":[{"category":"Web","title":"Welcome"}]}
 ```
 
-支持直接提交旧版题目数组。名称省略时保留原值，使用空数组可仅更新名称。各名称、题型和题名去除首尾空白后须为 1 至 100 个字符。按题型和题名精确去重，重复项（含已归档题目）跳过，缺失题目保留。新增题目来源为 manual。整批校验通过后写入，有变化时广播一次更新。返回示例为 `{"added":1,"skipped":0,"version":2}`。看板从 `GET /api/state` 读取比赛名称与队名。
+也可直接提交题目数组。仅接受 `problems` 及题目中的 `category` 和 `title` 字段。若包含 `contestName`、`teamName` 等额外字段，接口返回 HTTP 400，整批拒绝导入。仅 root 和该比赛的创建者可通过管理后台修改比赛信息。题型和题名去除首尾空白后须为 1 至 100 个字符。按题型和题名精确去重，重复项（含已归档题目）跳过，缺失题目保留。新增题目来源为 manual。整批校验通过后写入，有变化时广播一次更新。返回示例为 `{"added":1,"skipped":0,"version":2}`。看板从 `GET /api/state` 读取比赛名称与队名。
 
 ## 接口
 

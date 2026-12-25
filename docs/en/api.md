@@ -9,10 +9,10 @@ Prefix board endpoints with /g/{id} for managed contests. The original board use
 With a captain session cookie, POST up to 1 MiB of JSON to /api/challenges/import. No baseVersion is required.
 
 ```json
-{"contestName":"Example CTF","teamName":"Example Team","problems":[{"category":"Web","title":"Welcome"}]}
+{"problems":[{"category":"Web","title":"Welcome"}]}
 ```
 
-A bare array also works. Omitted names stay unchanged. Send an empty array to update names only. Trimmed names, titles and categories must contain 1–100 characters. Exact category/title duplicates including archived challenges are skipped. Missing challenges remain. New challenges use source=manual. The batch is validated before writing. Changes trigger one broadcast. Example response `{"added":1,"skipped":0,"version":2}`.
+A bare array also works. Only `problems` and the challenge fields `category` and `title` are accepted. Any additional field, including `contestName` or `teamName`, causes HTTP 400 for the entire batch. Only root and the contest owner can edit contest details in the management portal. Trimmed titles and categories must contain 1–100 characters. Exact category/title duplicates including archived challenges are skipped. Missing challenges remain. New challenges use source=manual. The batch is validated before writing. Changes trigger one broadcast. Example response `{"added":1,"skipped":0,"version":2}`.
 
 ## Sessions and state
 
