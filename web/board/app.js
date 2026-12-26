@@ -5,7 +5,13 @@ const ICON_NORMAL = "/favicon.svg";
 // 未读红点图标内联为 data URI，标题状态切换时不产生额外资源请求。
 const ICON_UNREAD = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M20 14v38' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M24 17h22l-5 8 5 8H24z' fill='%23fff'/%3E%3Ccircle cx='50' cy='14' r='12' fill='%23ef4444' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E";
 
-const MAX_EVENTS = 20;
+const ACTIVITY_PAGE = 20;
+const ACTIVITY_WINDOW = ACTIVITY_PAGE * 5;
+let olderAvailable = false;
+let newerAvailable = false;
+let activityRequest;
+let activityFrame;
+let activityRetry = false;
 const tr = window.i18n.t;
 const hasNotify = "Notification" in window;
 
@@ -170,6 +176,10 @@ function resetSession() {
   tempTitle = "";
   clearTimeout(tempTimer);
   events.length = 0;
+  olderAvailable = newerAvailable = activityRetry = false;
+  activityRequest = null;
+  cancelAnimationFrame(activityFrame);
+  activityFrame = 0;
   collapsedCats.clear();
   $("progress-count").textContent = "";
   categoryPage = 0;
@@ -274,8 +284,23 @@ async function fetchState() {
 }
 
 function applyState(next) {
-  if (!state && Array.isArray(next.recent)) {
-    for (const event of [...next.recent].reverse()) pushEvent(event, event.id);
+  if (Array.isArray(next.recent) && (!state || next.recent[0]?.id !== state.recent?.[0]?.id)) {
+    const page = next.recent.map(msg => activityEntry(msg, msg.id));
+    const first = events.find(item => item.id);
+    // 断线期间可能新增整页以上的记录，直接拼接会留下无法滚动补齐的缺口。
+    if (first && page.length === ACTIVITY_PAGE && activityOrder(page.at(-1), first) < 0) {
+      if ($("activity").scrollTop > 1 || newerAvailable) {
+        newerAvailable = true;
+        scheduleActivity();
+      } else {
+        events.length = 0;
+        olderAvailable = true;
+        mergeActivity(page);
+      }
+    } else {
+      if (!state) olderAvailable = page.length === ACTIVITY_PAGE;
+      mergeActivity(page);
+    }
   }
   const prior = state;
   state = next;
@@ -616,29 +641,117 @@ function paintPulses() {
 window.addEventListener("focus", paintPulses);
 document.addEventListener("visibilitychange", paintPulses);
 
-function pushEvent(msg, id) {
-  if (id && events.some(event => event.id === id)) return;
-  events.unshift({
+function activityEntry(msg, id) {
+  return {
     id,
-    at: msg.at || Math.floor(Date.now() / 1000),
+    at: msg.at ?? Math.floor(Date.now() / 1000),
     actor: msg.by, test: msg.test,
     pulseId: msg.id,
     solved: msg.type === "solved",
     challenge: [msg.category, msg.title].filter(Boolean).join(" / "),
-  });
-  const delayed = events.length > 1 && events[0].at < events[1].at;
-  if (delayed) events.sort((a, b) => b.at - a.at || b.id - a.id);
-  if (events.length > MAX_EVENTS) events.length = MAX_EVENTS;
-  if (delayed) return renderEvents();
-  const list = $("activity");
-  list.querySelector(".activity-empty")?.remove();
-  list.prepend(eventRow(events[0]));
-  if (pulses.size) paintPulses();
-  if (list.childElementCount > MAX_EVENTS) list.lastElementChild.remove();
+  };
 }
 
+function activityOrder(a, b) {
+  return b.at - a.at || b.id - a.id;
+}
+
+function activityAnchor() {
+  const list = $("activity");
+  const top = list.getBoundingClientRect().top;
+  for (const row of list.querySelectorAll(".activity-item")) {
+    const rect = row.getBoundingClientRect();
+    if (rect.bottom > top) return { id: row.dataset.eventId, offset: rect.top - top };
+  }
+}
+
+// 保留当前可见行的位置，支持题名换行导致的不同记录高度。
+function mergeActivity(incoming, direction = "live") {
+  const list = $("activity");
+  const anchor = list.scrollTop > 1 || direction === "newer" ? activityAnchor() : null;
+  const ids = new Set(events.map(item => item.id));
+  const first = events.find(item => item.id);
+  const last = events.findLast(item => item.id);
+  let changed = false;
+  for (const item of incoming) {
+    if (ids.has(item.id)) continue;
+    if (direction === "live" && first && last) {
+      if (newerAvailable && activityOrder(item, first) < 0) continue;
+      if (olderAvailable && activityOrder(item, last) > 0) continue;
+    }
+    ids.add(item.id);
+    events.push(item);
+    changed = true;
+  }
+  if (!changed) return;
+  events.sort(activityOrder);
+  if (events.length > ACTIVITY_WINDOW) {
+    const index = anchor ? events.findIndex(item => String(item.id) === anchor.id) : 0;
+    if (direction === "older" || (direction === "live" && index > ACTIVITY_WINDOW / 2)) {
+      events.splice(0, events.length - ACTIVITY_WINDOW);
+      newerAvailable = true;
+    } else {
+      events.length = ACTIVITY_WINDOW;
+      olderAvailable = true;
+    }
+  }
+  renderEvents(anchor);
+  scheduleActivity();
+}
+
+function pushEvent(msg, id) {
+  if (!id) {
+    const index = events.findIndex(item => item.test);
+    if (index >= 0) events.splice(index, 1);
+  }
+  mergeActivity([activityEntry(msg, id)]);
+}
+
+function scheduleActivity() {
+  if (activityFrame || activityRequest || activityRetry || !sessionActive) return;
+  activityFrame = requestAnimationFrame(() => {
+    activityFrame = 0;
+    const list = $("activity");
+    if (!list.clientHeight || !sessionActive) return;
+    if (newerAvailable && list.scrollTop < 100) loadActivity("newer");
+    else if (olderAvailable && list.scrollHeight - list.scrollTop - list.clientHeight < 100) loadActivity("older");
+  });
+}
+
+async function loadActivity(direction) {
+  const older = direction === "older";
+  const edge = older ? events.findLast(item => item.id) : events.find(item => item.id);
+  if (!edge || activityRequest) return;
+  const request = {};
+  activityRequest = request;
+  const result = await api("GET", "/api/activity?" + new URLSearchParams({ direction, at: edge.at, id: edge.id }));
+  if (activityRequest !== request) return;
+  activityRequest = null;
+  if (result.status === 401) return sessionLost();
+  if (result.status !== 200 || !Array.isArray(result.data)) {
+    activityRetry = true;
+    const retry = el("button", { class: "btn btn-sm", text: tr("common.retry") });
+    retry.onclick = () => {
+      activityRetry = false;
+      retry.remove();
+      loadActivity(direction);
+    };
+    $("activity")[older ? "append" : "prepend"](retry);
+    return;
+  }
+  const current = older ? events.findLast(item => item.id) : events.find(item => item.id);
+  if (current !== edge) return scheduleActivity();
+  if (older) olderAvailable = result.data.length === ACTIVITY_PAGE;
+  else newerAvailable = result.data.length === ACTIVITY_PAGE;
+  mergeActivity(result.data.map(msg => activityEntry(msg, msg.id)), direction);
+  scheduleActivity();
+}
+
+$("activity").addEventListener("scroll", scheduleActivity, { passive: true });
+new ResizeObserver(scheduleActivity).observe($("activity"));
+
 function eventRow(ev) {
-  return el("li", { "data-pulse-event": ev.pulseId, class: "activity-item" },
+  return el("li", { "data-event-id": ev.id, "data-pulse-event": ev.pulseId, class: "activity-item" },
     el("time", { class: "activity-time", text: formatTime(ev.at) }),
     el("span", { class: "activity-text" },
       el("strong", { text: ev.test ? tr("common.test") : ev.actor || tr("team.unknownMember") }), " ",
@@ -647,7 +760,8 @@ function eventRow(ev) {
       el("span", { class: "event-title", text: ev.test ? tr("notification.test") : ev.challenge })));
 }
 
-function renderEvents() {
+function renderEvents(anchor = activityAnchor()) {
+  activityRetry = false;
   if (pulses.size) requestAnimationFrame(paintPulses);
   const list = $("activity");
   list.replaceChildren();
@@ -656,6 +770,10 @@ function renderEvents() {
     return;
   }
   for (const ev of events) list.append(eventRow(ev));
+  if (anchor) {
+    const row = list.querySelector('[data-event-id="' + anchor.id + '"]');
+    if (row) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - anchor.offset;
+  } else list.scrollTop = 0;
 }
 
 /* ---------- 系统通知与标题 ---------- */

@@ -88,6 +88,8 @@ CREATE TABLE IF NOT EXISTS events (
 	title TEXT NOT NULL DEFAULT '',
 	created_at INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS activity_order ON events(created_at DESC,id DESC)
+WHERE type IN ('solved','reopened');
 CREATE TABLE IF NOT EXISTS meta (
 	key TEXT PRIMARY KEY,
 	value TEXT NOT NULL
@@ -399,7 +401,27 @@ func buildBoardState(ctx context.Context, q querier, viewer *User) (State, error
 var errNoChallenge = errors.New("challenge not found")
 
 func recentActivity(ctx context.Context, q querier) ([]Event, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, type, challenge_id, actor, category, title, created_at FROM events WHERE type IN ('solved','reopened') ORDER BY created_at DESC,id DESC LIMIT 20`)
+	return activityPage(ctx, q, 0, 0, false)
+}
+
+// 补录的解出时间可能早于写入时间，同秒事件按编号区分。
+func activityPage(ctx context.Context, q querier, at, id int64, newer bool) ([]Event, error) {
+	query := `SELECT id,type,challenge_id,actor,category,title,created_at FROM events WHERE type IN ('solved','reopened')`
+	var args []any
+	if id > 0 {
+		if newer {
+			query += " AND (created_at,id) > (?,?)"
+		} else {
+			query += " AND (created_at,id) < (?,?)"
+		}
+		args = []any{at, id}
+	}
+	if newer {
+		query += " ORDER BY created_at,id LIMIT 20"
+	} else {
+		query += " ORDER BY created_at DESC,id DESC LIMIT 20"
+	}
+	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

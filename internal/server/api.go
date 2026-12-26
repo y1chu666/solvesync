@@ -204,6 +204,26 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.handleState(w, r, viewer)
+	case "/api/activity":
+		if r.Method != http.MethodGet {
+			s.methodNotAllowed(w)
+			return
+		}
+		params := r.URL.Query()
+		at, e1 := strconv.ParseInt(params.Get("at"), 10, 64)
+		id, e2 := strconv.ParseInt(params.Get("id"), 10, 64)
+		direction := params.Get("direction")
+		if e1 != nil || e2 != nil || id < 1 || at < 0 || (direction != "older" && direction != "newer") {
+			writeError(w, 400, "bad_request")
+			return
+		}
+		items, err := activityPage(r.Context(), s.store.db, at, id, direction == "newer")
+		if err != nil {
+			s.internalError(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, no-store")
+		writeJSON(w, 200, items)
 	case "/api/events":
 		if r.Method != http.MethodGet {
 			s.methodNotAllowed(w)
