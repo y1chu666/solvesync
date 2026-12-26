@@ -196,5 +196,18 @@
   "footer.help": "页脚 HTML 使用说明",
   "footer.tags": "允许的标签与属性",
   "footer.example": "请将示例中的网址和团队名称替换为自己的信息。",
-  "footer.filtered": "预览已过滤不支持的标签、属性或地址。"
+  "footer.filtered": "预览已过滤不支持的标签、属性或地址。",
+  "mcp.show": "显示 MCP 地址",
+  "mcp.hide": "收起 MCP 地址",
+  "mcp.access": "MCP 接入",
+  "mcp.copyJson": "复制 JSON",
+  "mcp.private": "仅限本人使用，比赛结束后自动失效。",
+  "mcp.reset": "重置 MCP 地址",
+  "mcp.resetHint": "旧 MCP 地址将立即失效，网页登录不受影响。请输入管理密码。",
+  "pending.title": "待关联",
+  "pending.hint": "可稍后手动关联。导入题目后，系统会自动关联匹配明确的记录。",
+  "pending.choose": "选择正式题目",
+  "pending.link": "关联",
+  "pending.working": "正在解题",
+  "pending.delete": "删除「{0}」的待关联记录？正式题目不受影响。"
 }

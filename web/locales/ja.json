@@ -196,5 +196,18 @@
   "footer.help": "フッター HTML の使い方",
   "footer.tags": "使用できるタグと属性",
   "footer.example": "例の URL とチーム名をご自身のものに置き換えてください。",
-  "footer.filtered": "未対応のタグ、属性または URL をプレビューから除外しました。"
+  "footer.filtered": "未対応のタグ、属性または URL をプレビューから除外しました。",
+  "mcp.show": "MCP リンクを表示",
+  "mcp.hide": "MCP リンクを隠す",
+  "mcp.access": "MCP 接続",
+  "mcp.copyJson": "JSON をコピー",
+  "mcp.private": "本人専用です。大会終了時に無効になります。",
+  "mcp.reset": "MCP リンクを再発行",
+  "mcp.resetHint": "以前の MCP リンクは直ちに無効になります。Web ログインには影響しません。管理パスワードを入力してください。",
+  "pending.title": "未関連付け",
+  "pending.hint": "後から関連付けできます。問題のインポート時に一致が明確な記録は自動で関連付けられます。",
+  "pending.choose": "問題を選択",
+  "pending.link": "関連付け",
+  "pending.working": "解答中",
+  "pending.delete": "「{0}」の未関連付けの記録を削除しますか？問題には影響しません。"
 }

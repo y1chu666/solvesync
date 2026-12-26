@@ -176,6 +176,8 @@ function resetSession() {
   $("board").replaceChildren();
   $("member-list").replaceChildren();
   $("activity").replaceChildren();
+  $("pending-dialog").close();
+  $("pending-btn").hidden = true;
   $("personal-list").replaceChildren();
   $("sort-time").setAttribute("aria-pressed", "true");
   $("sort-category").setAttribute("aria-pressed", "false");
@@ -275,11 +277,92 @@ function applyState(next) {
   if (!state && Array.isArray(next.recent)) {
     for (const event of [...next.recent].reverse()) pushEvent(event, event.id);
   }
+  const prior = state;
   state = next;
+  updatePending(prior);
   if (state.me) applyUser(state.me);
   renderBoard();
   renderAdmin();
   renderTitle();
+}
+
+function updatePending(prior) {
+  const items = state.pending || [];
+  $("pending-btn").hidden = !items.length;
+  $("pending-count").textContent = String(items.length);
+  if (!items.length) {
+    $("pending-dialog").close();
+    return;
+  }
+  if (prior) {
+    const seen = new Map((prior.pending || []).map(item => [item.id, item.solvedAt]));
+    for (const item of items) {
+      if (seen.get(item.id) === item.solvedAt) continue;
+      const status = tr(item.solvedAt ? "challenge.solved" : "pending.working");
+      const text = [item.by, item.category, item.title, status].filter(Boolean).join(" · ");
+      toast(tr("pending.title") + " · " + text);
+      sysNotify(tr("pending.title"), text, "pending-" + item.id);
+    }
+  }
+  if ($("pending-dialog").open) renderPending();
+}
+
+function renderPending() {
+  const list = $("pending-list");
+  const active = list.querySelector("select");
+  const previous = active?.value;
+  const activeId = active?.dataset.id;
+  list.replaceChildren();
+  for (const item of state.pending || []) {
+    const label = [item.category, item.title].filter(Boolean).join(" / ");
+    const badge = el("small", {
+      class: item.solvedAt ? "pending-solved" : "pending-working",
+      text: tr(item.solvedAt ? "challenge.solved" : "pending.working"),
+    });
+    const row = el("article", { class: "pending-item" },
+      el("div", { class: "settings-head" }, el("strong", { text: label }), badge),
+      el("p", { class: "hint", text: item.by + " · " + formatTime(item.solvedAt || item.started) }));
+    const actions = el("div", { class: "set-row" });
+    const choose = el("button", { class: "btn btn-sm", text: tr("pending.choose") });
+    choose.disabled = !state.challenges?.length;
+    actions.append(choose);
+    const expand = (selected) => {
+      const existing = list.querySelector(".pending-picker");
+      if (existing) {
+        existing.previousElementSibling.hidden = false;
+        existing.remove();
+      }
+      const select = el("select", { "aria-label": tr("pending.choose") + " · " + label, "data-id": item.id });
+      select.append(new Option(tr("pending.choose"), ""));
+      for (const task of state.challenges || []) {
+        const suffix = task.solvedBy ? " · " + tr("challenge.solved") + " · " + task.solvedBy : "";
+        select.append(new Option(task.category + " / " + task.title + suffix, task.id));
+      }
+      select.value = selected || "";
+      const link = el("button", { class: "btn btn-sm btn-primary", text: tr("pending.link") });
+      link.disabled = !select.value;
+      select.onchange = () => { link.disabled = !select.value; };
+      link.onclick = () => {
+        if (select.value) mutate("POST", "/api/pending", { id: item.id, challengeId: Number(select.value) });
+      };
+      choose.hidden = true;
+      choose.after(el("div", { class: "pending-picker" }, select, link));
+    };
+    choose.onclick = () => {
+      expand("");
+      actions.querySelector("select").focus();
+    };
+    if (String(item.id) === activeId && !choose.disabled) expand(previous);
+    if (isCaptain()) {
+      const remove = el("button", { class: "btn btn-sm btn-danger", text: tr("common.delete") });
+      remove.onclick = () => {
+        if (window.confirm(tr("pending.delete", label))) mutate("DELETE", "/api/pending", { id: item.id });
+      };
+      actions.append(remove);
+    }
+    row.append(actions);
+    list.append(row);
+  }
 }
 
 function handleError(r) {
@@ -543,7 +626,10 @@ function pushEvent(msg, id) {
     solved: msg.type === "solved",
     challenge: [msg.category, msg.title].filter(Boolean).join(" / "),
   });
+  const delayed = events.length > 1 && events[0].at < events[1].at;
+  if (delayed) events.sort((a, b) => b.at - a.at || b.id - a.id);
   if (events.length > MAX_EVENTS) events.length = MAX_EVENTS;
+  if (delayed) return renderEvents();
   const list = $("activity");
   list.querySelector(".activity-empty")?.remove();
   list.prepend(eventRow(events[0]));
@@ -688,6 +774,28 @@ function onSelfTest() {
 const settingsDismiss = bindDismiss($("settings-dialog"));
 const editDismiss = bindDismiss($("edit-dialog"));
 
+let linkRequest = 0;
+
+async function loadPersonalLink() {
+  const request = ++linkRequest;
+  const result = await api("POST", "/api/mcp-link", {});
+  if (request !== linkRequest || !$("settings-dialog").open || !result.data?.path) return;
+  $("personal-url").value = location.origin + result.data.path;
+  $("personal-mcp").hidden = false;
+}
+
+async function copyPersonalLink(json) {
+  const url = $("personal-url").value;
+  if (!url) return;
+  try {
+    await navigator.clipboard.writeText(json ? JSON.stringify({ type: "http", url }, null, 2) : url);
+    toast(tr("common.copied"));
+  } catch {
+    $("personal-url").select();
+    toast(tr("error.failed"));
+  }
+}
+
 function openSettings() {
   const captain = isCaptain();
   $("broadcast-block").hidden = !captain;
@@ -698,6 +806,7 @@ function openSettings() {
   if (!dialog.open) {
     settingsDismiss.capture();
     dialog.showModal();
+    loadPersonalLink();
   }
 }
 
@@ -1188,6 +1297,22 @@ function bindEvents() {
     $("managed-count").textContent = tr("challenge.count", (state?.challenges?.length || 0));
   });
   $("gate-retry").addEventListener("click", () => location.reload());
+  $("copy-mcp").addEventListener("click", () => copyPersonalLink(false));
+  $("copy-mcp-json").addEventListener("click", () => copyPersonalLink(true));
+  $("settings-dialog").addEventListener("close", () => {
+    linkRequest++;
+    $("personal-url").value = "";
+    $("personal-mcp").hidden = true;
+  });
+  const pendingDialog = $("pending-dialog");
+  const dismissPending = bindDismiss(pendingDialog);
+  $("pending-btn").onclick = () => {
+    renderPending();
+    pendingDialog.querySelector(".set-status").textContent = "";
+    pendingDialog.showModal();
+  };
+  $("pending-close").onclick = dismissPending.dismiss;
+  pendingDialog.onclose = () => $("pending-list").replaceChildren();
   $("settings-btn").addEventListener("click", openSettings);
   $("settings-close").addEventListener("click", settingsDismiss.dismiss);
   $("settings-dialog").addEventListener("close", () => {

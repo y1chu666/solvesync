@@ -196,5 +196,18 @@
   "footer.help": "Hilfe zu HTML in der Fußzeile",
   "footer.tags": "Erlaubte Tags und Attribute",
   "footer.example": "Ersetzen Sie die URL und den Teamnamen durch Ihre eigenen Angaben.",
-  "footer.filtered": "Nicht unterstützte Tags, Attribute oder URLs wurden in der Vorschau entfernt."
+  "footer.filtered": "Nicht unterstützte Tags, Attribute oder URLs wurden in der Vorschau entfernt.",
+  "mcp.show": "MCP-Links anzeigen",
+  "mcp.hide": "MCP-Links ausblenden",
+  "mcp.access": "MCP-Zugang",
+  "mcp.copyJson": "JSON kopieren",
+  "mcp.private": "Nur für Sie bestimmt. Der Link verfällt bei Wettbewerbsende.",
+  "mcp.reset": "MCP-Link erneuern",
+  "mcp.resetHint": "Der alte MCP-Link verfällt sofort. Die Webanmeldung bleibt gültig. Geben Sie Ihr Verwaltungspasswort ein.",
+  "pending.title": "Noch offen",
+  "pending.hint": "Die Zuordnung kann später erfolgen. Eindeutige Treffer werden beim Import automatisch zugeordnet.",
+  "pending.choose": "Aufgabe auswählen",
+  "pending.link": "Zuordnen",
+  "pending.working": "In Arbeit",
+  "pending.delete": "Eintrag „{0}“ löschen? Die Aufgabe bleibt unverändert."
 }

@@ -68,7 +68,12 @@
     <div id="board" class="board-col" data-aria-label="challenge.categories" aria-label="challenge.categories"></div>
 
     <aside class="panel activity" data-aria-label="activity.results" aria-label="activity.results">
-      <h2 class="panel-title"><span data-message="activity.recent">最近动态</span></h2>
+      <div class="activity-heading">
+        <h2 class="panel-title"><span data-message="activity.recent">最近动态</span></h2>
+        <button id="pending-btn" type="button" hidden aria-haspopup="dialog" aria-controls="pending-dialog">
+          <span data-message="pending.title">待关联</span> <b id="pending-count"></b>
+        </button>
+      </div>
       <ol id="activity" class="activity-list"></ol>
       <section class="personal" aria-labelledby="personal-title">
         <div class="personal-head">
@@ -101,6 +106,16 @@
   </form>
 </dialog>
 
+<dialog id="pending-dialog" class="dialog settings-dialog" aria-labelledby="pending-title">
+  <div class="settings-head">
+    <h2 id="pending-title" class="dialog-title" data-message="pending.title">待关联</h2>
+    <button id="pending-close" type="button" class="btn btn-sm btn-ghost" data-message="common.close">关闭</button>
+  </div>
+  <p class="hint" data-message="pending.hint">可稍后手动关联。导入题目后，系统会自动关联匹配明确的记录。</p>
+  <div id="pending-list"></div>
+  <p class="set-status" role="status"></p>
+</dialog>
+
 <dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="settings-title">
   <div class="settings-head">
     <h2 id="settings-title" class="dialog-title"><span data-message="common.settings">设置</span></h2>
@@ -115,6 +130,15 @@
     <div class="set-row">
       <button id="test-self" class="btn btn-sm" type="button"><span data-message="notification.testLocal">给自己发测试通知</span></button>
     </div>
+  </section>
+  <section id="personal-mcp" class="set-block" hidden>
+    <h3 class="set-title" data-message="mcp.access">MCP 接入</h3>
+    <div class="personal-link">
+      <input id="personal-url" readonly data-aria-label="mcp.access" aria-label="MCP">
+      <button id="copy-mcp" class="btn btn-sm" type="button" data-message="common.copy">复制</button>
+      <button id="copy-mcp-json" class="btn btn-sm" type="button" data-message="mcp.copyJson">复制 JSON</button>
+    </div>
+    <p class="hint" data-message="mcp.private">仅限本人使用，比赛结束后自动失效。</p>
   </section>
   <section id="broadcast-block" class="set-block" data-aria-label="notification.broadcast" aria-label="notification.broadcast" hidden>
     <h3 class="set-title"><span data-message="notification.broadcast">广播测试</span></h3>

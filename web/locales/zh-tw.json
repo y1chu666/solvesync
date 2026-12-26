@@ -196,5 +196,18 @@
   "footer.help": "頁尾 HTML 使用說明",
   "footer.tags": "允許的標籤與屬性",
   "footer.example": "請將範例中的網址和團隊名稱換成自己的資訊。",
-  "footer.filtered": "預覽已過濾不支援的標籤、屬性或網址。"
+  "footer.filtered": "預覽已過濾不支援的標籤、屬性或網址。",
+  "mcp.show": "顯示 MCP 網址",
+  "mcp.hide": "收合 MCP 網址",
+  "mcp.access": "MCP 連線",
+  "mcp.copyJson": "複製 JSON",
+  "mcp.private": "僅限本人使用，比賽結束後自動失效。",
+  "mcp.reset": "重設 MCP 網址",
+  "mcp.resetHint": "舊 MCP 網址將立即失效，網頁登入不受影響。請輸入管理密碼。",
+  "pending.title": "待關聯",
+  "pending.hint": "可稍後手動關聯。匯入題目後，系統會自動關聯明確相符的紀錄。",
+  "pending.choose": "選擇正式題目",
+  "pending.link": "關聯",
+  "pending.working": "解題中",
+  "pending.delete": "刪除「{0}」的待關聯紀錄？正式題目不受影響。"
 }

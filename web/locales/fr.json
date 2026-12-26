@@ -196,5 +196,18 @@
   "footer.help": "Aide HTML du pied de page",
   "footer.tags": "Balises et attributs autorisés",
   "footer.example": "Remplacez l’adresse et le nom de l’équipe par les vôtres.",
-  "footer.filtered": "Balises, attributs ou URL non pris en charge filtrés dans l’aperçu."
+  "footer.filtered": "Balises, attributs ou URL non pris en charge filtrés dans l’aperçu.",
+  "mcp.show": "Afficher les liens MCP",
+  "mcp.hide": "Masquer les liens MCP",
+  "mcp.access": "Accès MCP",
+  "mcp.copyJson": "Copier le JSON",
+  "mcp.private": "Ce lien personnel expire à la fin du concours.",
+  "mcp.reset": "Renouveler le lien MCP",
+  "mcp.resetHint": "Le lien MCP actuel expirera immédiatement. La connexion web reste valide. Saisissez votre mot de passe de gestion.",
+  "pending.title": "À associer",
+  "pending.hint": "Vous pouvez associer ces entrées plus tard. Les correspondances fiables sont associées à l’importation.",
+  "pending.choose": "Choisir une épreuve",
+  "pending.link": "Associer",
+  "pending.working": "En cours",
+  "pending.delete": "Supprimer l’entrée « {0} » en attente sans modifier l’épreuve ?"
 }

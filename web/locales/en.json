@@ -196,5 +196,18 @@
   "footer.help": "Footer HTML help",
   "footer.tags": "Allowed tags and attributes",
   "footer.example": "Replace the example URL and team name with your own.",
-  "footer.filtered": "Unsupported tags, attributes or URLs were filtered from the preview."
+  "footer.filtered": "Unsupported tags, attributes or URLs were filtered from the preview.",
+  "mcp.show": "Show MCP links",
+  "mcp.hide": "Hide MCP links",
+  "mcp.access": "MCP access",
+  "mcp.copyJson": "Copy JSON",
+  "mcp.private": "Keep this link private. It expires when the contest ends.",
+  "mcp.reset": "Reset MCP link",
+  "mcp.resetHint": "The old MCP link will expire immediately. Web sign-in is unaffected. Enter your manager password.",
+  "pending.title": "Pending links",
+  "pending.hint": "You can link these records later. Clear matches are linked automatically when challenges are imported.",
+  "pending.choose": "Select a challenge",
+  "pending.link": "Link",
+  "pending.working": "In progress",
+  "pending.delete": "Delete the pending record for “{0}”? This leaves the challenge unchanged."
 }

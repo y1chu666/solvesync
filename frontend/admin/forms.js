@@ -270,7 +270,40 @@ function accounts(users) {
 }
 const date = (t) =>
   new Date(t * 1000).toLocaleString(window.i18n.locale, { hour12: false });
-async function detail(g) {
+function renderMcpLink(container, g, name, path) {
+  const url = location.origin + path;
+  const caption = add(container, "strong", "MCP");
+  caption.insertAdjacentHTML(
+    "afterbegin",
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>',
+  );
+  caption.setAttribute("aria-label", translate("mcp.access"));
+  const input = add(container, "input", "", "member-url");
+  input.readOnly = true;
+  input.value = url;
+  input.setAttribute("aria-label", name + " · MCP");
+  const actions = add(container, "div", "", "mcp-actions");
+  for (const [key, value] of [
+    ["common.copy", url],
+    ["mcp.copyJson", JSON.stringify({ type: "http", url }, null, 2)],
+  ]) {
+    button(actions, translate(key), async (btn) => {
+      await navigator.clipboard.writeText(value);
+      btn.textContent = translate("common.copied");
+      setTimeout(() => { btn.textContent = translate(key); }, 1600);
+    });
+  }
+  button(actions, translate("team.resetLink"), () => {
+    openPanel(translate("mcp.reset") + " · " + name);
+    add(panel, "p", translate("mcp.resetHint"));
+    form(panel, [password], translate("common.confirmReset"), async (data) => {
+      await api("resetMCP", { ...data, id: g.ID, name });
+      await detail(g, true);
+    });
+  });
+}
+
+async function detail(g, expanded = false) {
   const id = g.ID;
   const s = await api("detail", { id });
   openPanel(s.contestName || g.Title);
@@ -286,7 +319,24 @@ async function detail(g) {
       " / " +
       tasks.length,
   );
-  add(panel, "h3", translate("team.participants"));
+  const members = add(panel, "div", "", "tools mcp-heading");
+  add(members, "h3", translate("team.participants"));
+  const slots = new Map();
+  if (!ended(g)) {
+    button(members, translate("mcp.show"), async (btn) => {
+      const show = btn.getAttribute("aria-expanded") !== "true";
+      const links = show ? await api("mcpLinks", { id }) : {};
+      if (!members.isConnected) return;
+      for (const [name, slot] of slots) {
+        slot.replaceChildren();
+        slot.hidden = !show || !links[name];
+        if (!slot.hidden) renderMcpLink(slot, g, name, links[name]);
+      }
+      btn.setAttribute("aria-expanded", String(show));
+      btn.textContent = translate(show ? "mcp.hide" : "mcp.show");
+    });
+    members.lastElementChild.setAttribute("aria-expanded", "false");
+  }
   for (const m of s.members || []) {
     const row = add(panel, "div", "", "row");
     add(
@@ -318,7 +368,13 @@ async function detail(g) {
           showLinks(await api("rotate", { ...data, id, name: m.name })),
         );
       });
+    if (m.active && !ended(g)) {
+      const slot = add(row, "section", "", "mcp-strip");
+      slot.hidden = true;
+      slots.set(m.name, slot);
+    }
   }
+  if (expanded) members.querySelector("button")?.click();
   add(panel, "h3", translate("contest.results"));
   for (const t of tasks) {
     const row = add(panel, "div", "", "row");

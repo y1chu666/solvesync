@@ -344,3 +344,54 @@ header nav > span {
   color: var(--muted);
   font-size: 13px;
 }
+
+.mcp-heading {
+  margin-bottom: 0;
+}
+.mcp-heading h3 {
+  margin: 0;
+}
+.mcp-heading button[aria-expanded="true"] {
+  background: var(--soft);
+}
+dialog section.mcp-strip {
+  flex: 0 0 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  border-radius: 12px;
+}
+.mcp-strip:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+.mcp-strip strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+.mcp-strip .member-url {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+}
+.mcp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.mcp-actions button {
+  min-width: 0;
+  min-height: 32px;
+  height: auto;
+  font-size: 13px;
+  padding: 5px 10px;
+}

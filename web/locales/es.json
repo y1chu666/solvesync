@@ -196,5 +196,18 @@
   "footer.help": "Ayuda del HTML del pie",
   "footer.tags": "Etiquetas y atributos permitidos",
   "footer.example": "Sustituye la URL y el nombre del equipo por los tuyos.",
-  "footer.filtered": "Se filtraron etiquetas, atributos o URL no admitidos en la vista previa."
+  "footer.filtered": "Se filtraron etiquetas, atributos o URL no admitidos en la vista previa.",
+  "mcp.show": "Mostrar enlaces MCP",
+  "mcp.hide": "Ocultar enlaces MCP",
+  "mcp.access": "Acceso MCP",
+  "mcp.copyJson": "Copiar JSON",
+  "mcp.private": "Este enlace es personal y caduca al finalizar la competición.",
+  "mcp.reset": "Renovar enlace MCP",
+  "mcp.resetHint": "El enlace MCP anterior caducará de inmediato. El acceso web seguirá activo. Introduzca su contraseña de administración.",
+  "pending.title": "Por vincular",
+  "pending.hint": "Puede vincular los registros más tarde. Las coincidencias claras se vinculan automáticamente al importar retos.",
+  "pending.choose": "Elegir reto",
+  "pending.link": "Vincular",
+  "pending.working": "En curso",
+  "pending.delete": "¿Eliminar el registro pendiente de «{0}» sin modificar el reto?"
 }

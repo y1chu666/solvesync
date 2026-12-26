@@ -196,5 +196,18 @@
   "footer.help": "바닥글 HTML 도움말",
   "footer.tags": "허용된 태그와 속성",
   "footer.example": "예시 주소와 팀 이름을 변경하세요.",
-  "footer.filtered": "지원하지 않는 태그, 속성 또는 주소를 미리보기에서 제외했습니다."
+  "footer.filtered": "지원하지 않는 태그, 속성 또는 주소를 미리보기에서 제외했습니다.",
+  "mcp.show": "MCP 링크 표시",
+  "mcp.hide": "MCP 링크 숨기기",
+  "mcp.access": "MCP 연결",
+  "mcp.copyJson": "JSON 복사",
+  "mcp.private": "본인 전용 링크이며 대회 종료 시 만료됩니다.",
+  "mcp.reset": "MCP 링크 재발급",
+  "mcp.resetHint": "이전 MCP 링크는 즉시 만료됩니다. 웹 로그인에는 영향이 없습니다. 관리자 비밀번호를 입력하세요.",
+  "pending.title": "연결 대기",
+  "pending.hint": "나중에 연결할 수 있습니다. 문제를 가져오면 명확히 일치하는 기록은 자동으로 연결됩니다.",
+  "pending.choose": "문제 선택",
+  "pending.link": "연결",
+  "pending.working": "풀이 중",
+  "pending.delete": "“{0}”의 대기 기록을 삭제하시겠습니까? 문제에는 영향을 주지 않습니다."
 }
