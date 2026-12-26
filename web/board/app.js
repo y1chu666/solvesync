@@ -1003,7 +1003,7 @@ function renderBoard() {
   renderPersonal();
   if (!state) return;
   const brand = document.querySelector(".brand-name");
-  brand.textContent = [state.contestName, state.teamName, phase && tr("contest.status." + phase)].filter(Boolean).join(" · ") || "SolveSync";
+  brand.textContent = [state.contestName, state.teamName, phase && (phase === "finished" ? tr("contest.status.finished") : tr("contest.status.upcoming"))].filter(Boolean).join(" · ") || "SolveSync";
   brand.title = brand.textContent;
   if (pulses.size) requestAnimationFrame(paintPulses);
   const board = $("board");

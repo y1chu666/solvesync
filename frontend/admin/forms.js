@@ -6,7 +6,6 @@ const errors = new Map([
   ["页脚超过 8192 字节", "footer.tooLong"],
   ["链接保存失败", "team.saveLinksFailed"],
   ["比赛已创建，链接保存失败", "contest.linksFailed"],
-  ["已结束的比赛仅允许查看、导出或删除", "contest.finishedHint"],
 
   ["密码校验失败或请求过于频繁", "auth.invalidCredentials"],
   ["当前密码错误或请求过于频繁", "auth.invalidCredentials"],
@@ -113,6 +112,10 @@ function form(parent, fields, submit, save) {
     input.name = name;
     if (type !== "area") input.type = type;
     input.required = type !== "area";
+    if (type === "datetime-local") {
+      input.min = localTime(0) < "1970-01-01T00:00" ? "1970-01-01T00:00" : localTime(0);
+      input.max = "9999-12-31T23:59";
+    }
     if (type === "password") {
       input.minLength = 8;
       const wrap = add(input.parentNode, "span", "", "secret");
@@ -178,6 +181,25 @@ function showLinks(links, roster = Object.keys(links)) {
     });
   }
 }
+function prepareContest(data, timeless = false) {
+  for (const [field, label] of [["title", "contest.name"], ["team", "team.name"], ["captain", "team.captain"]]) {
+    data[field] = data[field].trim();
+    if (!data[field]) throw new Error(translate(label) + " · " + translate("error.invalidInput"));
+  }
+  data.start = Date.parse(data.start) / 1000;
+  data.end = data.end ? Date.parse(data.end) / 1000 : 0;
+  if (!(timeless && data.start === 0 && data.end === 0) &&
+      !(data.start >= 0 && data.start < data.end && data.end <= 253402300799))
+    throw new Error(translate("contest.invalidTimes"));
+  data.members = data.members.split("\n").map((v) => v.trim()).filter(Boolean);
+  const roster = [data.captain, ...data.members];
+  const encoder = new TextEncoder();
+  if (roster.length > 201 || roster.some(name => encoder.encode(name).length > 200))
+    throw new Error(translate("team.rosterLimit"));
+  const duplicate = roster.find((name, i) => roster.indexOf(name) !== i);
+  if (duplicate) throw new Error(translate("team.duplicate") + " · " + duplicate);
+}
+
 function createGame() {
   openPanel(translate("contest.create"));
   form(
@@ -200,11 +222,7 @@ function createGame() {
     ],
     translate("contest.createWithLinks"),
     async (data) => {
-      for (const k of ["start", "end"]) data[k] = Date.parse(data[k]) / 1000;
-      data.members = data.members
-        .split("\n")
-        .map((v) => v.trim())
-        .filter(Boolean);
+      prepareContest(data);
       const links = await api("create", data);
       showLinks(links, [data.captain.trim(), ...data.members]);
       await home();
@@ -358,7 +376,7 @@ async function detail(g, expanded = false) {
         btn.textContent = translate("common.copied");
       });
     } else if (m.active) add(row, "small", translate("team.legacyLink"));
-    if (m.active && !ended(g))
+    if (m.active)
       button(row, translate("team.resetLink"), () => {
         openPanel(translate("team.resetLink") + " · " + m.name);
         add(
@@ -560,26 +578,20 @@ function localTime(seconds) {
 async function editGame(g) {
   const state = await api("detail", { id: g.ID });
   const members = state.members.filter((m) => m.active);
-  const upcoming = g.Start > Date.now() / 1000;
   openPanel(translate("contest.edit"));
   add(panel, "p", translate("team.rosterHint"));
   const fields = [
     ["title", translate("contest.name")],
     ["team", translate("team.name")],
   ];
-  if (upcoming) fields.push(["start", translate("contest.start"), "datetime-local"]);
+  fields.push(["start", translate("contest.start"), "datetime-local"]);
   fields.push(
     ["end", translate("contest.end"), "datetime-local"],
     ["captain", translate("team.captain")],
     ["members", translate("team.optionalMembers"), "area"],
   );
   const f = form(panel, fields, translate("common.saveChanges"), async (data) => {
-    data.start = upcoming ? Date.parse(data.start) / 1000 : g.Start;
-    data.end = data.end ? Date.parse(data.end) / 1000 : 0;
-    data.members = data.members
-      .split("\n")
-      .map((v) => v.trim())
-      .filter(Boolean);
+    prepareContest(data, g.ID === "original" && !g.End);
     const removed = members.filter(
       (m) => m.name !== data.captain.trim() && !data.members.includes(m.name),
     );
@@ -596,7 +608,7 @@ async function editGame(g) {
   const inputs = f.elements;
   inputs.title.value = state.contestName || g.Title;
   inputs.team.value = state.teamName || g.Team;
-  if (upcoming) inputs.start.value = localTime(g.Start);
+  inputs.start.value = localTime(g.Start);
   if (g.End) inputs.end.value = localTime(g.End);
   else inputs.end.required = false;
   inputs.captain.value = members.find((m) => m.role === "captain")?.name || "";

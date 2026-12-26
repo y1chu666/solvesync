@@ -166,14 +166,12 @@ function Row({ g, refresh }: { g: Game; refresh: () => void }) {
               if (modal.open) e.preventDefault();
             }}
           >
-            {phase !== 3 && (
-              <Menu.Item
-                onSelect={() => editGame(g).catch((e) => error(e.message))}
-              >
-                <Pencil />
-                {translate("contest.edit")}
-              </Menu.Item>
-            )}
+            <Menu.Item
+              onSelect={() => editGame(g).catch((e) => error(e.message))}
+            >
+              <Pencil />
+              {translate("contest.edit")}
+            </Menu.Item>
             <Menu.Item
               onSelect={() => download(g).catch((e) => error(e.message))}
             >

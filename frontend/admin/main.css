@@ -233,6 +233,14 @@ dialog p {
 .member-line {
   margin: 8px 0;
 }
+.member-line input {
+  flex: 1;
+  min-width: 0;
+}
+.member-line button {
+  flex: none;
+  white-space: nowrap;
+}
 .secret {
   position: relative;
   display: block;
