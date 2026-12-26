@@ -55,3 +55,132 @@ The language menu follows browser preferences by default. Choose from nine langu
 The board uses vanilla JavaScript and SSE. The manager loads separately. Go embeds both interfaces in one executable. Keep the SQLite data directory with your deployment.
 
 See [Architecture](docs/en/architecture.md) and [Development](docs/en/development.md). Write-up uploads, attachment archives and automatic platform synchronization are planned.
+
+## Remote MCP
+
+### Single-contest links
+
+Open **Settings → MCP access** on the board and copy your personal URL or JSON. Clients that support Streamable HTTP can connect directly without OAuth. Reuse the link across reconnects and replace it for the next contest.
+
+```json
+{
+  "type": "http",
+  "url": "https://example.com/mcp/s/<personal-credential>"
+}
+```
+
+In contest details, managers can select **Show MCP links** to reveal all member links together. Resetting one link requires the manager password and immediately invalidates the old URL. Web sign-in and OAuth grants remain unchanged. Treat the entire URL as a secret. Keep it out of chat and access logs. Configure the reverse proxy to redact or omit requests under `/mcp/s/`.
+
+Only `verify_login` is available before the contest. During the contest, `start_challenge` and `solve_challenge` are also available. The old URL returns an empty tool list after the contest ends, the member is removed, the contest is deleted or the link is reset. Reconnect if the client caches old tools.
+
+### Persistent OAuth access
+
+> **Important: The examples below require an MCP client with OAuth support enabled.** Without it, the client cannot complete authorization and the agent cannot use SolveSync tools.
+>
+> If your client does not support OAuth, see [Compatibility and deployment](#compatibility-and-deployment).
+
+Expand your client below. Replace `https://example.com` with your deployment origin, or use `http://127.0.0.1:18194` for local testing. Merge only the SolveSync entry into existing configurations.
+
+<details>
+<summary>Claude Code</summary>
+
+Use `.mcp.json` in the project root. In Claude Code, open `/mcp`, select `solvesync` and authenticate.
+
+```json
+{
+  "mcpServers": {
+    "solvesync": {
+      "type": "http",
+      "url": "https://example.com/mcp"
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary>Codex</summary>
+
+Add this table to `~/.codex/config.toml`, then run `codex mcp login solvesync`.
+
+```toml
+[mcp_servers.solvesync]
+url = "https://example.com/mcp"
+```
+
+</details>
+
+<details>
+<summary>OpenCode</summary>
+
+For OpenCode V2, use `opencode.jsonc` in the project root. In V1, place `solvesync` directly under `mcp`. Run `opencode mcp auth solvesync` to sign in.
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "solvesync": {
+        "type": "remote",
+        "url": "https://example.com/mcp"
+      }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary>DeepSeek Harness (DSH)</summary>
+
+Edit the active profile’s `cordis.patch.yml` (for example, `~/.dsh/profiles/web/cordis.patch.yml`). If CC Switch already created the entry, keep its ID and add `inject` and `config.oauth` in place. Remove any `Authorization` header. Start authorization manually from MCP management when the connection shows `waiting-authorization`.
+
+```yaml
+- insert:
+    - id: mcp-solvesync
+      name: '@deepseek-ai/dsh-mcp-client'
+      inject: [credentials]
+      config:
+        url: https://example.com/mcp
+        serverName: solvesync
+        transport: streamable-http
+        oauth:
+          credentialKey: mcp-client/solvesync
+```
+
+</details>
+
+<details>
+<summary>Hermes Agent</summary>
+
+Use `~/.hermes/config.yaml`. Run `hermes mcp login solvesync` and reload the tools with `/reload mcp` in an existing session.
+
+```yaml
+mcp_servers:
+  solvesync:
+    url: https://example.com/mcp
+    auth: oauth
+```
+
+</details>
+
+### Contest authorization and collaboration
+
+Add the site's `/mcp` URL as a Streamable HTTP server in an MCP client that supports OAuth discovery, dynamic registration and PKCE (S256). Select OAuth and open the authorization page. Verify the callback address, paste your full member link in the browser and authorize. Keep the link out of chat. The client manages access tokens (one hour) and rotating refresh tokens (30 days of inactivity).
+
+For another contest, close previous tasks and explicitly ask the agent to call `authenticate`. Open its five-minute link and authorize the new membership. The latest binding applies to all sessions sharing that authorization. Writes stop when the contest ends or the member link is reset.
+
+Call `verify_login` once only when the user explicitly requests a login check or confirms completion of browser authorization. It returns the contest, team and member names, current sync availability and any reason for unavailability. Skip it during routine challenge updates.
+
+Call `start_challenge` to claim or refresh a claim and `solve_challenge` to mark a claimed challenge solved. Supply `title` and optionally `category`. Use the original claim details or the official challenge title and category when reporting a solve. Release claims on the board.
+
+If a challenge is missing or ambiguous, SolveSync records the claim and subsequent solve without requiring a retry. The member and captain can open **Pending links** beside recent activity to link the record later. Only the captain can delete it. Importing, adding or editing challenges automatically links reliable matches. Pending records count toward results only after linking. Original timestamps are preserved and existing solves take precedence.
+
+Live notices require an open event stream and `logging/setLevel` configured to accept warnings. Some clients only display logs. Repeat the claim after reconnecting to restore notices. Both tools check for prior solves.
+
+### Compatibility and deployment
+
+For clients that support custom headers but do not launch OAuth, open `/mcp/setup` on your server. Generate and save the private JSON once per client. Keep it out of chat. The device credential persists until revoked. Keep the setup tab to revoke it.
+
+Use HTTPS outside loopback. Forward the original Host and set X-Forwarded-Proto to https at the trusted reverse proxy. Route `/.well-known/oauth-*`, `/oauth/*` and `/mcp` including its subpaths to SolveSync. Remove any manually configured bearer header before reconnecting.
