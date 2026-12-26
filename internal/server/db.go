@@ -33,6 +33,7 @@ type querier interface {
 }
 
 const schema = `
+CREATE TABLE IF NOT EXISTS roster_order (name TEXT PRIMARY KEY, position INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS users (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	name TEXT UNIQUE NOT NULL,
@@ -364,7 +365,8 @@ func buildBoardState(ctx context.Context, q querier, viewer *User) (State, error
 	}
 	if viewer.Role == "captain" {
 		members := make([]MemberInfo, 0)
-		mrows, err := q.QueryContext(ctx, "SELECT name, role, active FROM users ORDER BY id ASC")
+		mrows, err := q.QueryContext(ctx, `SELECT name, role, active FROM users LEFT JOIN roster_order USING(name)
+        ORDER BY active DESC, role='captain' DESC, position IS NULL, position, id`)
 		if err != nil {
 			return State{}, err
 		}

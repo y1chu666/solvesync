@@ -159,10 +159,12 @@ function form(parent, fields, submit, save) {
 }
 const password = ["password", "auth.passwordHint", "password"];
 const username = ["name", "account.label"];
-function showLinks(links) {
+function showLinks(links, roster = Object.keys(links)) {
   openPanel(translate("team.links"));
   add(panel, "p", translate("team.linksHint"));
-  for (const [name, path] of Object.entries(links)) {
+  for (const name of roster) {
+    if (!Object.hasOwn(links, name)) continue;
+    const path = links[name];
     const row = add(panel, "div", "", "row");
     row.classList.add("link-row");
     const box = add(row, "div", name);
@@ -204,7 +206,7 @@ function createGame() {
         .map((v) => v.trim())
         .filter(Boolean);
       const links = await api("create", data);
-      showLinks(links);
+      showLinks(links, [data.captain.trim(), ...data.members]);
       await home();
     },
   );
@@ -587,7 +589,7 @@ async function editGame(g) {
     )
       return;
     const links = await api("edit", { ...data, id: g.ID });
-    if (Object.keys(links).length) showLinks(links);
+    if (Object.keys(links).length) showLinks(links, [data.captain.trim(), ...data.members]);
     else modal.close();
     await home();
   });

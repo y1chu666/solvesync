@@ -58,7 +58,7 @@ func TestPortalLifecycle(t *testing.T) {
 	user := call(api, request{Action: "login", Name: "alice", Password: pass}, nil, 200).Result().Cookies()[0]
 	call(api, request{Action: "detail", ID: "original"}, user, 403)
 	call(api, request{Action: "disable", Name: "root"}, user, 403)
-	w := call(api, request{Action: "create", Title: "A", Team: "B", Captain: "C", End: time.Now().Unix() + 3600}, user, 200)
+	w := call(api, request{Action: "create", Title: "A", Team: "B", Captain: "C", Members: []string{"Z", "A"}, End: time.Now().Unix() + 3600}, user, 200)
 	var links map[string]string
 	if json.Unmarshal(w.Body.Bytes(), &links) != nil {
 		t.Fatal("links")
@@ -69,6 +69,23 @@ func TestPortalLifecycle(t *testing.T) {
 	}
 	id := strings.Split(prefix, "/")[2]
 	detail := call(api, request{Action: "detail", ID: id}, user, 200)
+	checkOrder := func(w *httptest.ResponseRecorder, want string) {
+		t.Helper()
+		var state State
+		if json.Unmarshal(w.Body.Bytes(), &state) != nil || state.Members == nil {
+			t.Fatal("missing members")
+		}
+		var got []string
+		for _, m := range *state.Members {
+			if m.Active {
+				got = append(got, m.Name)
+			}
+		}
+		if strings.Join(got, ",") != want {
+			t.Fatalf("roster %v, want %s", got, want)
+		}
+	}
+	checkOrder(detail, "C,Z,A")
 	if !strings.Contains(detail.Body.String(), token) {
 		t.Fatal("missing saved link")
 	}
@@ -83,6 +100,10 @@ func TestPortalLifecycle(t *testing.T) {
 	call(api, request{Action: "detail", ID: id}, user, 200)
 	edit := request{Action: "edit", ID: id, Title: "B", Team: "new", Captain: "C", Members: []string{"D"}, End: time.Now().Unix() + 5000}
 	call(api, edit, user, 200)
+	edit.Members = []string{"Z", "D", "A"}
+	call(api, edit, user, 200)
+	checkOrder(call(prefix+"api/state", nil, cookie, 200), "C,Z,D,A")
+	edit.Members = []string{"D"}
 	edit.Start = time.Now().Unix() + 120
 	call(api, edit, root, 200)
 	call(prefix+"api/login", login, nil, 200)

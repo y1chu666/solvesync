@@ -321,7 +321,9 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 			if _, err := conn.ExecContext(r.Context(), "INSERT INTO meta VALUES('contestName',?),('teamName',?)", b.Title, b.Team); err != nil {
 				return err
 			}
-			for name, role := range names {
+			for _, rawName := range append([]string{b.Captain}, b.Members...) {
+				name := strings.TrimSpace(rawName)
+				role := names[name]
 				token, err := generateToken()
 				if err != nil {
 					return err

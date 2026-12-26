@@ -125,7 +125,15 @@ func (p *portal) edit(ctx context.Context, s *Server, g game, b request) (map[st
 	if _, err = tx.Exec("DELETE FROM claims WHERE user_id IN (SELECT id FROM users WHERE active=0)"); err != nil {
 		return nil, err
 	}
-	for name, role := range roles {
+	if _, err = tx.Exec("DELETE FROM roster_order"); err != nil {
+		return nil, err
+	}
+	for index, rawName := range append([]string{b.Captain}, b.Members...) {
+		name := strings.TrimSpace(rawName)
+		role := roles[name]
+		if _, err = tx.Exec("INSERT INTO roster_order(name,position) VALUES(?,?)", name, index); err != nil {
+			return nil, err
+		}
 		if old[name] != "" {
 			if _, err = tx.Exec("UPDATE users SET role=? WHERE name=?", role, name); err != nil {
 				return nil, err
@@ -136,8 +144,16 @@ func (p *portal) edit(ctx context.Context, s *Server, g game, b request) (map[st
 		if e != nil {
 			return nil, e
 		}
-		if _, err = tx.Exec("INSERT INTO users(name,role,token_hash,created_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(name) DO UPDATE SET active=1,role=excluded.role,token_hash=excluded.token_hash", name, role, hashToken(token)); err != nil {
+		res, err := tx.Exec("UPDATE users SET active=1,role=?,token_hash=? WHERE name=?", role, hashToken(token), name)
+		if err != nil {
 			return nil, err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return nil, err
+		} else if n == 0 {
+			if _, err = tx.Exec("INSERT INTO users(name,role,token_hash,created_at) VALUES(?,?,?,unixepoch())", name, role, hashToken(token)); err != nil {
+				return nil, err
+			}
 		}
 		links[name] = prefix + "#t=" + token
 	}
