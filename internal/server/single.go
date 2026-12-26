@@ -152,7 +152,7 @@ func (p *portal) singleServer(device string) *mcp.Server {
 		InitializedHandler: func(_ context.Context, r *mcp.InitializedRequest) {
 			p.changes.Lock()
 			p.updateSingle(ss, true)
-			if ss.level > 0 {
+			if ss.game != "" {
 				p.single.live.Store(ss, ss.game)
 			}
 			p.changes.Unlock()
@@ -205,7 +205,9 @@ func (p *portal) updateSingle(ss *singleSession, schedule bool) {
 	if level != ss.level {
 		if level == 0 {
 			ss.server.RemoveTools("verify_login", "start_challenge", "solve_challenge")
-			p.single.live.Delete(ss)
+			if ss.game == "" {
+				p.single.live.Delete(ss)
+			}
 		} else {
 			if ss.level == 0 {
 				mcp.AddTool(ss.server, &mcp.Tool{Name: "verify_login", Description: "仅在用户要求验证登录时核对比赛和成员。"}, p.verifyLogin)

@@ -166,6 +166,8 @@ function enterApp(user) {
 
 function resetSession() {
   sessionActive = false;
+  clearTimeout(phaseTimer);
+  phase = "";
   state = null;
   etag = "";
   pulses.clear();
@@ -257,6 +259,22 @@ async function loadState() {
   }
 }
 
+let phase = "";
+let phaseTimer;
+
+function setSchedule(start, end, now) {
+  clearTimeout(phaseTimer);
+  phase = now < start ? "upcoming" : end && now >= end ? "finished" : "";
+  const boundary = now < start ? start : end;
+  if (boundary <= now) return;
+  const delay = Math.min((boundary - now) * 1000, 2147483647);
+  phaseTimer = setTimeout(() => {
+    setSchedule(start, end, now + delay / 1000);
+    if (state) applyState(state);
+    refreshState();
+  }, delay);
+}
+
 async function fetchState() {
   const headers = {};
   if (etag) headers["If-None-Match"] = etag;
@@ -266,6 +284,11 @@ async function fetchState() {
   } catch {
     toast(tr("error.refresh"));
     return;
+  }
+  if (sessionActive && (res.ok || res.status === 304)) {
+    const previous = phase;
+    setSchedule(...["Start", "End", "Now"].map(key => Number(res.headers.get("X-Contest-" + key))));
+    if (state && previous !== phase && res.status === 304) applyState(state);
   }
   if (res.status === 304) return;
   if (res.status === 401) {
@@ -385,7 +408,7 @@ function renderPending() {
       };
       actions.append(remove);
     }
-    row.append(actions);
+    if (!phase) row.append(actions);
     list.append(row);
   }
 }
@@ -916,7 +939,7 @@ async function copyPersonalLink(json) {
 
 function openSettings() {
   const captain = isCaptain();
-  $("broadcast-block").hidden = !captain;
+  $("broadcast-block").hidden = !captain || !!phase;
   $("admin-block").hidden = !captain;
   $("set-status").textContent = "";
   renderPerm();
@@ -924,7 +947,7 @@ function openSettings() {
   if (!dialog.open) {
     settingsDismiss.capture();
     dialog.showModal();
-    loadPersonalLink();
+    if (phase !== "finished") loadPersonalLink();
   }
 }
 
@@ -980,7 +1003,7 @@ function renderBoard() {
   renderPersonal();
   if (!state) return;
   const brand = document.querySelector(".brand-name");
-  brand.textContent = [state.contestName, state.teamName].filter(Boolean).join(" · ") || "SolveSync";
+  brand.textContent = [state.contestName, state.teamName, phase && tr("contest.status." + phase)].filter(Boolean).join(" · ") || "SolveSync";
   brand.title = brand.textContent;
   if (pulses.size) requestAnimationFrame(paintPulses);
   const board = $("board");
@@ -1001,7 +1024,7 @@ function renderBoard() {
   $("progress-count").textContent = total + " / " + list.length;
   if (!list.length) {
     board.replaceChildren(el("p", { class: "block-empty",
-      text: isCaptain() ? tr("challenge.emptyHint") : tr("challenge.empty") }));
+      text: isCaptain() && !phase ? tr("challenge.emptyHint") : tr("challenge.empty") }));
     return;
   }
 
@@ -1121,7 +1144,7 @@ function paintDeck(deck, capacity, column) {
     const id = String(ch.id);
     let card = old.get(id);
     old.delete(id);
-    const signature = JSON.stringify([i18n.locale, state.me?.role, state.me?.name, ch]);
+    const signature = JSON.stringify([phase, i18n.locale, state.me?.role, state.me?.name, ch]);
     if (card?.signature !== signature) {
       const next = renderRow(ch);
       next.signature = signature;
@@ -1176,7 +1199,7 @@ function renderRow(ch) {
     actions.append(button("claim", tr("challenge.claim"), "btn-primary"));
     if (captain) actions.append(button("solve", tr("challenge.markSolved"), "btn-ok"));
   }
-  row.append(actions);
+  if (!phase) row.append(actions);
   row.dataset.pulseCard = ch.id;
   if (pulses.has(String(ch.id))) requestAnimationFrame(paintPulses);
   return row;
@@ -1267,6 +1290,14 @@ function renderManagedRows(group, items) {
 
 function renderAdmin() {
   $("managed-count").textContent = tr("challenge.count", (state?.challenges?.length || 0));
+  $("manager").hidden = !!phase;
+  if (phase) $("manager").open = false;
+  $("broadcast-block").hidden = !isCaptain() || !!phase;
+  if (phase === "finished") {
+    linkRequest++;
+    $("personal-mcp").hidden = true;
+    $("personal-url").value = "";
+  }
   renderManager();
   const captain = isCaptain();
   $("admin-block").hidden = !captain;

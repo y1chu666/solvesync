@@ -12,9 +12,9 @@ Open /manage/ locally before allowing public access. Initial setup requires a di
 
 Root manages all accounts and contests. Organizers manage their own contests. Sessions last eight hours. Disabling an account or resetting its password revokes its sessions. Root can generate a 24-character password when adding an account. Use the eye button to reveal the password. The account menu allows password changes and renaming with the current password. Root has a fixed name. Renaming preserves ownership. Changing the password signs you out.
 
-Create a contest with local start and end times, a team and a captain. Add members now or later. Copy each personal link privately from the details view. Each new contest has its own /g/{id}/ prefix, including for API requests. Contest APIs are restricted before start. After the end, participants can still sign in and view results. Writes return 403.
+Create a contest with local start and end times, a team and a captain. Add members now or later. Copy each personal link privately from the details view. Each new contest has its own /g/{id}/ prefix, including for API requests. Participants can sign in and view the board at any time. Only live contests accept changes to challenges and progress through the board, imports and MCP.
 
-The row menu offers editing, export and deletion. The start time locks when play begins. After the contest, you can view, export or delete it. Keep the former captain on the roster to retain their access. Removing a member revokes access and claims but keeps solves. Rejoining generates a new link.
+The row menu offers editing, export and deletion. Owners can edit both times and the roster at any stage. Root can manage all contests. Changing the schedule can reopen a contest without clearing progress. Keep the former captain on the roster to retain their access. Removing a member revokes access and claims but keeps solves. Rejoining generates a new link.
 
 Export retrieves the original creation JSON even if details cannot be parsed. Newly issued tokens are excluded. Deletion requires the exact contest name. It removes the catalog entry and snapshot and closes the board, retaining its database on disk.
 

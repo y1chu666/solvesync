@@ -83,6 +83,18 @@ func TestPortalLifecycle(t *testing.T) {
 	call(api, request{Action: "detail", ID: id}, user, 200)
 	edit := request{Action: "edit", ID: id, Title: "B", Team: "new", Captain: "C", Members: []string{"D"}, End: time.Now().Unix() + 5000}
 	call(api, edit, user, 200)
+	edit.Start = time.Now().Unix() + 120
+	call(api, edit, root, 200)
+	call(prefix+"api/login", login, nil, 200)
+	call(prefix+"api/state", nil, cookie, 200)
+	call(prefix+"api/challenges/import", []problemItem{}, cookie, 403)
+	edit.Start, edit.End = 1, 2
+	call(api, edit, user, 200)
+	call(prefix+"api/state", nil, cookie, 200)
+	call(prefix+"api/challenges/import", []problemItem{}, cookie, 403)
+	edit.Start, edit.End = 0, time.Now().Unix()+5000
+	call(api, edit, user, 200)
+	call(prefix+"api/challenges/import", []problemItem{}, cookie, 200)
 	var all map[string]string
 	if json.Unmarshal(call(api, request{Action: "mcpLinks", ID: id}, user, 200).Body.Bytes(), &all) != nil || len(all) != 2 {
 		t.Fatal("missing MCP links")
@@ -122,8 +134,8 @@ func TestPortalLifecycle(t *testing.T) {
 	if call(api, request{Action: "export", ID: id}, root, 200).Body.String() != "broken" {
 		t.Fatal("raw export")
 	}
-	call(api, edit, user, 403)
-	call(api, request{Action: "rotate", ID: id, Name: "D", Password: pass}, user, 403)
+	call(api, request{Action: "rotate", ID: id, Name: "D", Password: pass}, user, 200)
+	call(api, edit, root, 200)
 	call(api, request{Action: "delete", ID: id, Confirm: "wrong"}, user, 400)
 	call(api, request{Action: "delete", ID: id, Confirm: "B"}, user, 200)
 	call(prefix+"api/me", nil, cookie, 404)

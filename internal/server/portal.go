@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -110,16 +111,8 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		if tail == "api" || strings.HasPrefix(tail, "api/") {
-			now := time.Now().Unix()
-			if now < g.Start {
-				writeError(w, 403, "not_started")
-				return
-			}
-			if now >= g.End && r.Method != "GET" && tail != "api/login" && tail != "api/logout" {
-				writeError(w, 403, "finished")
-				return
-			}
+		if strings.HasPrefix(tail, "api/") && !g.allowBoard(w, r, tail) {
+			return
 		}
 		s, err := p.board(id)
 		if err != nil {
@@ -147,14 +140,14 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
+		if !g.allowBoard(w, r, strings.TrimPrefix(path, "/")) {
+			return
+		}
 		if path == "/api/mcp-link" {
 			p.personalLink(w, r, g, p.base)
 			return
 		}
-		if g.finished() && r.Method != "GET" && path != "/api/login" && path != "/api/logout" {
-			writeError(w, 403, "finished")
-			return
-		}
+
 	}
 	p.base.ServeHTTP(w, r)
 }
@@ -296,7 +289,7 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 	case "create":
 		b.Title = strings.TrimSpace(b.Title)
 		b.Team = strings.TrimSpace(b.Team)
-		if b.Title == "" || b.Team == "" || b.End <= b.Start || b.Start < 0 || b.End <= time.Now().Unix() || len(b.Members) > 200 {
+		if b.Title == "" || b.Team == "" || !validTimes(b.Start, b.End) || len(b.Members) > 200 {
 			fail()
 			return
 		}
@@ -374,10 +367,7 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, true)
 			return
 		}
-		if g.finished() && b.Action != "detail" && b.Action != "export" {
-			writeError(w, 403, "已结束的比赛仅允许查看、导出或删除")
-			return
-		}
+
 		if b.Action == "export" {
 			var raw []byte
 			if p.db.QueryRow("SELECT raw FROM games WHERE id=?", g.ID).Scan(&raw) != nil {
@@ -479,4 +469,29 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, true)
+}
+
+func validTimes(start, end int64) bool {
+	return start >= 0 && start < end && end <= 253402300799
+}
+
+func (g game) allowBoard(w http.ResponseWriter, r *http.Request, path string) bool {
+	now := time.Now().Unix()
+	if path == "api/state" {
+		w.Header().Set("X-Contest-Start", strconv.FormatInt(g.Start, 10))
+		w.Header().Set("X-Contest-End", strconv.FormatInt(g.End, 10))
+		w.Header().Set("X-Contest-Now", strconv.FormatInt(now, 10))
+	}
+	if r.Method == http.MethodGet || path == "api/login" || path == "api/logout" || path == "api/mcp-link" {
+		return true
+	}
+	if now < g.Start {
+		writeError(w, 403, "not_started")
+		return false
+	}
+	if g.End != 0 && now >= g.End {
+		writeError(w, 403, "finished")
+		return false
+	}
+	return true
 }

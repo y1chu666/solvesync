@@ -50,7 +50,7 @@ func (p *portal) edit(ctx context.Context, s *Server, g game, b request) (map[st
 	b.Title = strings.TrimSpace(b.Title)
 	b.Team = strings.TrimSpace(b.Team)
 	now := time.Now().Unix()
-	if b.Title == "" || b.Team == "" || len(b.Members) > 200 || b.Start < 0 || g.Start <= now && b.Start != g.Start || b.End <= now || b.End <= b.Start {
+	if b.Title == "" || b.Team == "" || len(b.Members) > 200 || !validTimes(b.Start, b.End) {
 		if !(g.ID == "original" && b.Start == 0 && b.End == 0 && b.Title != "" && b.Team != "" && len(b.Members) <= 200) {
 			return nil, invalid
 		}
@@ -88,7 +88,7 @@ func (p *portal) edit(ctx context.Context, s *Server, g game, b request) (map[st
 		return nil, err
 	}
 	defer tx.Rollback()
-	res, err := tx.Exec("UPDATE "+table+" SET title=?,team=?,start=?,finish=? WHERE id=? AND (finish=0 OR finish>unixepoch())", b.Title, b.Team, b.Start, b.End, g.ID)
+	res, err := tx.Exec("UPDATE "+table+" SET title=?,team=?,start=?,finish=? WHERE id=?", b.Title, b.Team, b.Start, b.End, g.ID)
 	if err != nil {
 		return nil, err
 	}
