@@ -59,6 +59,26 @@ CREATE TABLE IF NOT EXISTS claims (
 	created_at INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY(challenge_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS agent_claims (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ user_id INTEGER NOT NULL,
+ category TEXT NOT NULL,
+ title TEXT NOT NULL,
+ challenge_id INTEGER,
+ started INTEGER NOT NULL,
+ solved INTEGER NOT NULL DEFAULT 0,
+ UNIQUE(user_id,category,title)
+);
+CREATE INDEX IF NOT EXISTS agent_claim_target ON agent_claims(challenge_id);
+CREATE TRIGGER IF NOT EXISTS clear_agent_member AFTER UPDATE OF active ON users WHEN NEW.active=0
+BEGIN DELETE FROM agent_claims WHERE user_id=NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS clear_agent_target AFTER DELETE ON challenges
+BEGIN DELETE FROM agent_claims WHERE challenge_id=OLD.id; END;
+CREATE TRIGGER IF NOT EXISTS clear_agent_reopen AFTER UPDATE OF solved_by ON challenges WHEN NEW.solved_by IS NULL
+BEGIN DELETE FROM agent_claims WHERE challenge_id=NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS clear_agent_release AFTER DELETE ON claims
+WHEN EXISTS(SELECT 1 FROM challenges WHERE id=OLD.challenge_id AND solved_by IS NULL)
+BEGIN DELETE FROM agent_claims WHERE user_id=OLD.user_id AND challenge_id=OLD.challenge_id; END;
 CREATE TABLE IF NOT EXISTS events (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	type TEXT NOT NULL,
@@ -239,6 +259,7 @@ type ChallengeState struct {
 }
 
 type State struct {
+	Pending     []pendingClaim   `json:"pending,omitempty"`
 	ContestName string           `json:"contestName"`
 	TeamName    string           `json:"teamName"`
 	Recent      []Event          `json:"recent"`
@@ -363,6 +384,10 @@ func buildBoardState(ctx context.Context, q querier, viewer *User) (State, error
 		}
 		st.Members = &members
 	}
+	st.Pending, err = pendingClaims(ctx, q, viewer)
+	if err != nil {
+		return State{}, err
+	}
 	recent, historyErr := recentActivity(ctx, q)
 	if historyErr != nil {
 		return State{}, historyErr
@@ -374,7 +399,7 @@ func buildBoardState(ctx context.Context, q querier, viewer *User) (State, error
 var errNoChallenge = errors.New("challenge not found")
 
 func recentActivity(ctx context.Context, q querier) ([]Event, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, type, challenge_id, actor, category, title, created_at FROM events WHERE type IN ('solved','reopened') ORDER BY id DESC LIMIT 20`)
+	rows, err := q.QueryContext(ctx, `SELECT id, type, challenge_id, actor, category, title, created_at FROM events WHERE type IN ('solved','reopened') ORDER BY created_at DESC,id DESC LIMIT 20`)
 	if err != nil {
 		return nil, err
 	}

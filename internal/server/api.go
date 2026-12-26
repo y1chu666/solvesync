@@ -2,6 +2,7 @@ package server
 
 import (
 	"github.com/y1chu666/solvesync/internal/config"
+	"sync"
 
 	"context"
 	"database/sql"
@@ -18,6 +19,7 @@ import (
 type Server struct {
 	store  *Store
 	cfg    config.Config
+	agents sync.Map
 	hub    *Hub
 	secret []byte
 }
@@ -29,6 +31,9 @@ type apiError struct {
 }
 
 type mutation struct {
+	links       []association
+	reconcile   bool
+	recipients  []int64
 	actor       string
 	httpStatus  int
 	eventType   string
@@ -99,6 +104,12 @@ func (s *Server) runMutation(w http.ResponseWriter, r *http.Request, viewer *Use
 			apiErr = aerr
 			return errAbort
 		}
+		if res.reconcile {
+			res.links, err = reconcileClaims(ctx, conn)
+			if err != nil {
+				return err
+			}
+		}
 		nv, err := bumpVersion(ctx, conn)
 		if err != nil {
 			return err
@@ -130,7 +141,9 @@ func (s *Server) runMutation(w http.ResponseWriter, r *http.Request, viewer *Use
 		}
 		return
 	}
+	s.publishLinks(result.links)
 	s.hub.Broadcast(ev)
+	s.notifyAgents(ev, result.recipients)
 	writeJSON(w, result.httpStatus, map[string]int64{"version": newVer})
 }
 
@@ -210,6 +223,8 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		ev := Event{Type: "solved", ChallengeID: 0, Category: "测试", Title: "通知测试", By: "", At: time.Now().Unix(), Test: true}
 		delivered := s.hub.Broadcast(ev)
 		writeJSON(w, http.StatusOK, map[string]int{"delivered": delivered})
+	case "/api/pending":
+		s.handlePending(w, r, viewer)
 	case "/api/challenges/import":
 		s.handleImport(w, r, viewer)
 	case "/api/challenges":
@@ -383,7 +398,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request, viewer *Us
 			return mutation{}, nil, err
 		}
 		newID, _ := res.LastInsertId()
-		return mutation{httpStatus: http.StatusCreated, eventType: "update", challengeID: newID, category: category, title: title}, nil, nil
+		return mutation{httpStatus: http.StatusCreated, eventType: "update", reconcile: true, challengeID: newID, category: category, title: title}, nil, nil
 	})
 }
 
@@ -428,7 +443,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request, viewer *Us
 			"UPDATE challenges SET category=?, title=?, updated_at=? WHERE id=?", category, title, now, id); err != nil {
 			return mutation{}, nil, err
 		}
-		return mutation{httpStatus: http.StatusOK, eventType: "update", challengeID: id, category: category, title: title}, nil, nil
+		return mutation{httpStatus: http.StatusOK, eventType: "update", reconcile: true, challengeID: id, category: category, title: title}, nil, nil
 	})
 }
 
@@ -549,10 +564,14 @@ func (s *Server) handleSolve(w http.ResponseWriter, r *http.Request, viewer *Use
 			"UPDATE challenges SET solved_by=?, solved_at=CASE WHEN solved_by IS NULL THEN ? ELSE solved_at END, updated_at=? WHERE id=?", solver.ID, now, now, id); err != nil {
 			return mutation{}, nil, err
 		}
+		ids, err := participants(ctx, conn, id, solver.ID)
+		if err != nil {
+			return mutation{}, nil, err
+		}
 		if _, err := conn.ExecContext(ctx, "DELETE FROM claims WHERE challenge_id=?", id); err != nil {
 			return mutation{}, nil, err
 		}
-		return mutation{httpStatus: http.StatusOK, eventType: "solved", actor: solver.Name, challengeID: id, category: c.Category, title: c.Title}, nil, nil
+		return mutation{httpStatus: http.StatusOK, eventType: "solved", recipients: ids, actor: solver.Name, challengeID: id, category: c.Category, title: c.Title}, nil, nil
 	})
 }
 

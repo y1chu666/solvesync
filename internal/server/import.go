@@ -54,6 +54,7 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request, viewer *Us
 	ctx := r.Context()
 	var added, version int64
 	var event Event
+	var links []association
 	err = s.store.writeTx(ctx, func(conn *sql.Conn) error {
 		now := time.Now().Unix()
 
@@ -69,6 +70,10 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request, viewer *Us
 			version, err = getVersion(ctx, conn)
 			return err
 		}
+		links, err = reconcileClaims(ctx, conn)
+		if err != nil {
+			return err
+		}
 		version, err = bumpVersion(ctx, conn)
 		if err != nil {
 			return err
@@ -81,6 +86,7 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request, viewer *Us
 		return
 	}
 	if event.ID != 0 {
+		s.publishLinks(links)
 		s.hub.Broadcast(event)
 	}
 	writeJSON(w, 200, map[string]int64{"added": added, "skipped": int64(len(body.Problems)) - added, "version": version})

@@ -21,6 +21,9 @@ func (p *portal) remove(g game) error {
 			return err
 		}
 	}
+	if _, err = tx.Exec("DELETE FROM single_links WHERE game=?", g.ID); err != nil {
+		return err
+	}
 	if _, err = tx.Exec("DELETE FROM saved_links WHERE game=?", g.ID); err != nil {
 		return err
 	}
@@ -111,6 +114,9 @@ func (p *portal) edit(ctx context.Context, s *Server, g game, b request) (map[st
 	rows.Close()
 	for name := range old {
 		if roles[name] == "" {
+			if _, err = tx.Exec("DELETE FROM "+strings.TrimSuffix(table, "games")+"single_links WHERE game=? AND member=?", g.ID, name); err != nil {
+				return nil, err
+			}
 			if _, err = tx.Exec("UPDATE users SET active=0,token_hash=lower(hex(randomblob(32))) WHERE name=?", name); err != nil {
 				return nil, err
 			}

@@ -15,7 +15,9 @@ import (
 )
 
 type portal struct {
-	vault cipher.AEAD
+	single singleService
+	agents agentService
+	vault  cipher.AEAD
 	*accounts
 	base    *Server
 	mu      sync.Mutex
@@ -42,7 +44,7 @@ func newPortal(base *Server) (*portal, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = a.db.Exec(`CREATE TABLE IF NOT EXISTS saved_links(game TEXT,member TEXT,sealed BLOB,PRIMARY KEY(game,member));
+	_, err = a.db.Exec(`CREATE TABLE IF NOT EXISTS single_links(game TEXT,member TEXT,digest TEXT UNIQUE,sealed BLOB,PRIMARY KEY(game,member)); CREATE TABLE IF NOT EXISTS saved_links(game TEXT,member TEXT,sealed BLOB,PRIMARY KEY(game,member));
  CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,owner TEXT,title TEXT,team TEXT,start INTEGER,finish INTEGER,raw BLOB);
  INSERT OR IGNORE INTO games SELECT 'original','root',COALESCE(NULLIF((SELECT value FROM meta WHERE key='contestName'),''),'原有比赛'),COALESCE((SELECT value FROM meta WHERE key='teamName'),''),0,0,'{}' WHERE (EXISTS(SELECT 1 FROM users) OR EXISTS(SELECT 1 FROM challenges)) AND NOT EXISTS(SELECT 1 FROM meta WHERE key='originalState' AND value='deleted')`)
 	return &portal{vault: vault, accounts: a, base: base, games: map[string]*Server{"original": base}}, err
@@ -79,6 +81,14 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	path := r.URL.Path
+	if strings.HasPrefix(path, "/mcp/s/") {
+		p.singleHTTP(w, r)
+		return
+	}
+	if path == "/mcp" || path == "/mcp/bind" || path == "/mcp/setup" || strings.HasPrefix(path, "/oauth/") || strings.HasPrefix(path, "/.well-known/oauth-") {
+		p.serveAgent(w, r)
+		return
+	}
 	if path == "/site-footer" && r.Method == "GET" {
 		p.footer(w)
 		return
@@ -117,7 +127,12 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		r.URL.Path = "/" + tail
-		s.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), gameKey{}, id)))
+		r = r.WithContext(context.WithValue(r.Context(), gameKey{}, id))
+		if tail == "api/mcp-link" {
+			p.personalLink(w, r, g, s)
+			return
+		}
+		s.ServeHTTP(w, r)
 		return
 	}
 	if path == "/" {
@@ -130,6 +145,10 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g, err := p.lookup("original")
 		if err != nil {
 			http.NotFound(w, r)
+			return
+		}
+		if path == "/api/mcp-link" {
+			p.personalLink(w, r, g, p.base)
 			return
 		}
 		if g.finished() && r.Method != "GET" && path != "/api/login" && path != "/api/logout" {
@@ -343,6 +362,9 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 403, "无比赛管理权限")
 			return
 		}
+		if b.Action == "delete" || b.Action == "edit" || b.Action == "resetMCP" {
+			defer p.refreshSingles(g.ID)
+		}
 		if b.Action == "delete" {
 			if b.Confirm != g.Title || p.remove(g) != nil {
 				writeError(w, 400, "比赛名称不匹配或删除失败")
@@ -374,6 +396,23 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch b.Action {
+		case "mcpLinks", "resetMCP":
+			if b.Action == "resetMCP" {
+				if _, ok := p.check(r, actor, b.Password); !ok || b.Name == "" {
+					writeError(w, 403, "密码校验失败或请求过于频繁")
+					return
+				}
+				audit(g.ID + "/" + b.Name)
+			} else {
+				b.Name = ""
+			}
+			links, err := p.singleLinks(g, s, b.Name, b.Action == "resetMCP")
+			if err != nil {
+				fail()
+				return
+			}
+			writeJSON(w, 200, links)
+			return
 		case "detail":
 			state, err := buildState(r.Context(), s.store.db, &User{Role: "captain", Name: actor})
 			if err != nil {

@@ -83,12 +83,37 @@ func TestPortalLifecycle(t *testing.T) {
 	call(api, request{Action: "detail", ID: id}, user, 200)
 	edit := request{Action: "edit", ID: id, Title: "B", Team: "new", Captain: "C", Members: []string{"D"}, End: time.Now().Unix() + 5000}
 	call(api, edit, user, 200)
+	var all map[string]string
+	if json.Unmarshal(call(api, request{Action: "mcpLinks", ID: id}, user, 200).Body.Bytes(), &all) != nil || len(all) != 2 {
+		t.Fatal("missing MCP links")
+	}
+	personal := func() {
+		var own map[string]string
+		if json.Unmarshal(call(prefix+"api/mcp-link", map[string]string{"name": "D"}, cookie, 200).Body.Bytes(), &own) != nil || len(own) != 1 || own["path"] != all["C"] {
+			t.Fatal("incorrect personal link")
+		}
+	}
+	personal()
+	call(prefix+"api/mcp-link", struct{}{}, nil, 401)
+	call(api, request{Action: "resetMCP", ID: id, Name: "C", Password: pass}, cookie, 401)
+	prior := all["C"]
+	if json.Unmarshal(call(api, request{Action: "resetMCP", ID: id, Name: "C", Password: pass}, root, 200).Body.Bytes(), &all) != nil || prior == all["C"] {
+		t.Fatal("reset failed")
+	}
+	personal()
 	call(api, request{Action: "rotate", Name: "C", ID: id, Password: pass}, user, 200)
 	call(prefix+"api/me", nil, cookie, 401)
 	call(prefix+"api/login", login, nil, 401)
+	device := "single:" + hashToken(strings.TrimPrefix(all["C"], "/mcp/s/"))
+	if _, _, ok := p.singleBinding(device); !ok {
+		t.Fatal("web login reset affected MCP")
+	}
 	edit.Captain = "D"
 	edit.Members = nil
 	call(api, edit, user, 200)
+	if _, _, ok := p.singleBinding(device); ok {
+		t.Fatal("removed member retained access")
+	}
 	call(api, request{Action: "rotate", ID: id, Name: "C", Password: pass}, user, 400)
 	if _, err := p.db.Exec("UPDATE games SET raw='broken',finish=1 WHERE id=?", id); err != nil {
 		t.Fatal(err)
