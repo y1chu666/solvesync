@@ -189,6 +189,13 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, store *Store, viewer
 		flusher.Flush()
 	}
 
+	valid, _ := r.Context().Value(streamKey{}).(func() bool)
+	var check <-chan time.Time
+	if valid != nil {
+		expiry := time.NewTicker(time.Second)
+		defer expiry.Stop()
+		check = expiry.C
+	}
 	ticker := time.NewTicker(sseHeartbeat)
 	defer ticker.Stop()
 
@@ -222,6 +229,12 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, store *Store, viewer
 				return
 			}
 			flusher.Flush()
+		case <-check:
+			if !valid() {
+				_, _ = io.WriteString(w, "event: expired\ndata: {}\n\n")
+				flusher.Flush()
+				return
+			}
 		case <-ticker.C:
 			if !c.alive() || r.Context().Err() != nil {
 				return

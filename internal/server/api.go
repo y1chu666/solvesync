@@ -167,24 +167,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
-	switch p {
-	case "/api/login":
-		if r.Method != http.MethodPost {
-			s.methodNotAllowed(w)
-			return
-		}
-		s.handleLogin(w, r)
-		return
-	case "/api/logout":
-		if r.Method != http.MethodPost {
-			s.methodNotAllowed(w)
-			return
-		}
-		setSessionCookie(w, r, "", -1)
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
 	viewer := s.authenticate(r)
 	if viewer == nil {
 		writeError(w, http.StatusUnauthorized, "unauthorized")
@@ -264,29 +246,6 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 type loginBody struct {
 	Token string `json:"token"`
-}
-
-func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	var body loginBody
-	if aerr := decodeBody(w, r, &body); aerr != nil {
-		writeError(w, aerr.status, aerr.code)
-		return
-	}
-	if body.Token == "" {
-		writeError(w, http.StatusUnauthorized, "invalid_token")
-		return
-	}
-	var u User
-	err := s.store.db.QueryRowContext(r.Context(),
-		"SELECT id, name, role FROM users WHERE token_hash=? AND active=1", hashToken(body.Token)).
-		Scan(&u.ID, &u.Name, &u.Role)
-	if err != nil {
-		writeError(w, http.StatusUnauthorized, "invalid_token")
-		return
-	}
-	exp := time.Now().Unix() + sessionTTL
-	setSessionCookie(w, r, signSession(s.secret, u.ID, exp)+"~"+signSession(append([]byte(hashToken(body.Token)), s.secret...), u.ID, exp), sessionTTL)
-	writeJSON(w, http.StatusOK, map[string]any{"user": UserInfo{Name: u.Name, Role: u.Role}})
 }
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request, viewer *User) {

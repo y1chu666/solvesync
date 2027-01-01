@@ -94,6 +94,10 @@ func TestPortalLifecycle(t *testing.T) {
 	call(api, request{Action: "add", Name: "short", Password: pass[:7]}, root, 400)
 	call(api, request{Action: "add", Name: "eight", Password: pass[:8]}, root, 200)
 	login := loginBody{Token: token}
+	global := call("/api/login", login, nil, 200).Result().Cookies()[0]
+	call("/api/me", nil, global, 200)
+	call("/api/logout", struct{}{}, global, 204)
+	call("/api/me", nil, global, 401)
 	cookie := call(prefix+"api/login", login, nil, 200).Result().Cookies()[0]
 	call(prefix+"api/me", nil, cookie, 200)
 	call(api, request{Action: "rename", Current: pass, Name: "newname"}, user, 200)
@@ -109,7 +113,7 @@ func TestPortalLifecycle(t *testing.T) {
 	call(prefix+"api/login", login, nil, 200)
 	call(prefix+"api/state", nil, cookie, 200)
 	call(prefix+"api/challenges/import", []problemItem{}, cookie, 403)
-	edit.Start, edit.End = 1, 2
+	edit.Start, edit.End = 1, time.Now().Unix()-1
 	call(api, edit, user, 200)
 	call(prefix+"api/state", nil, cookie, 200)
 	call(prefix+"api/challenges/import", []problemItem{}, cookie, 403)
@@ -151,7 +155,7 @@ func TestPortalLifecycle(t *testing.T) {
 	if _, err := p.db.Exec("UPDATE games SET raw='broken',finish=1 WHERE id=?", id); err != nil {
 		t.Fatal(err)
 	}
-	call(prefix+"api/challenges", request{}, cookie, 403)
+	call(prefix+"api/challenges", request{}, cookie, 401)
 	if call(api, request{Action: "export", ID: id}, root, 200).Body.String() != "broken" {
 		t.Fatal("raw export")
 	}
@@ -194,6 +198,19 @@ func TestPortalLegacyBoard(t *testing.T) {
 			if _, err := p.lookup("original"); err != nil {
 				t.Fatal(err)
 			}
+		}
+	}
+}
+
+func TestMemberLifetime(t *testing.T) {
+	for _, end := range []int64{0, 99, 100, 101} {
+		kind, exp, age := lifetime(end, 100)
+		if end > 100 {
+			if kind != "contest" || exp != end+7200 || age != 7201 {
+				t.Fatal(end)
+			}
+		} else if kind != "review" || exp != 7300 || age != 0 {
+			t.Fatal(end)
 		}
 	}
 }

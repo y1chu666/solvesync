@@ -33,6 +33,13 @@ func linkCipher(dir string) (cipher.AEAD, error) {
 }
 
 func (p *portal) saveLinks(gid string, links map[string]string) error {
+	s, err := p.board(gid)
+	if err != nil {
+		return err
+	}
+	if err = p.indexMembers(gid, s.store.db); err != nil {
+		return err
+	}
 	tx, err := p.db.Begin()
 	if err != nil {
 		return err

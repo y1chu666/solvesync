@@ -14,6 +14,9 @@ var game string
 //go:embed portal.sql
 var portal string
 
+//go:embed members.sql
+var members string
+
 type step struct {
 	name, sql string
 	run       func(*sql.Tx) error
@@ -21,7 +24,7 @@ type step struct {
 
 var plans = map[string][]step{
 	"game":   {{"baseline", game, nil}},
-	"portal": {{"baseline", portal, nil}},
+	"portal": {{"baseline", portal, nil}, {"members", members, nil}},
 }
 
 func (s step) digest() string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s.name+"\n"+s.sql))) }

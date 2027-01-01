@@ -16,9 +16,10 @@ import (
 )
 
 type portal struct {
-	single singleService
-	agents agentService
-	vault  cipher.AEAD
+	memberLimit accounts
+	single      singleService
+	agents      agentService
+	vault       cipher.AEAD
 	*accounts
 	base    *Server
 	mu      sync.Mutex
@@ -47,7 +48,11 @@ func newPortal(base *Server) (*portal, error) {
 	}
 
 	_, err = a.db.Exec(` INSERT OR IGNORE INTO games SELECT 'original','root',COALESCE(NULLIF((SELECT value FROM meta WHERE key='contestName'),''),'原有比赛'),COALESCE((SELECT value FROM meta WHERE key='teamName'),''),0,0,'{}' WHERE (EXISTS(SELECT 1 FROM users) OR EXISTS(SELECT 1 FROM challenges)) AND NOT EXISTS(SELECT 1 FROM meta WHERE key='originalState' AND value='deleted');`)
-	return &portal{vault: vault, accounts: a, base: base, games: map[string]*Server{"original": base}}, err
+	if err != nil {
+		return nil, err
+	}
+	p := &portal{vault: vault, accounts: a, base: base, games: map[string]*Server{"original": base}}
+	return p, p.rebuildIndex()
 }
 func (p *portal) board(id string) (*Server, error) {
 	p.mu.Lock()
@@ -110,43 +115,16 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		if strings.HasPrefix(tail, "api/") && !g.allowBoard(w, r, tail) {
-			return
-		}
-		s, err := p.board(id)
-		if err != nil {
-			writeError(w, 500, "比赛暂不可用")
+		if strings.HasPrefix(tail, "api/") {
+			r.URL.Path = "/" + tail
+			p.memberAPI(w, r.WithContext(context.WithValue(r.Context(), gameKey{}, g.ID)), g.ID)
 			return
 		}
 		r.URL.Path = "/" + tail
-		r = r.WithContext(context.WithValue(r.Context(), gameKey{}, id))
-		if tail == "api/mcp-link" {
-			p.personalLink(w, r, g, s)
-			return
-		}
-		s.ServeHTTP(w, r)
-		return
-	}
-	if path == "/" {
-		if _, err := p.lookup("original"); err == sql.ErrNoRows {
-			http.Redirect(w, r, "/manage/", http.StatusFound)
-			return
-		}
 	}
 	if strings.HasPrefix(path, "/api/") {
-		g, err := p.lookup("original")
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		if !g.allowBoard(w, r, strings.TrimPrefix(path, "/")) {
-			return
-		}
-		if path == "/api/mcp-link" {
-			p.personalLink(w, r, g, p.base)
-			return
-		}
-
+		p.memberAPI(w, r, "")
+		return
 	}
 	p.base.ServeHTTP(w, r)
 }

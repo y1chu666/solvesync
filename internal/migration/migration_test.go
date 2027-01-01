@@ -41,7 +41,7 @@ func TestUpgrade(t *testing.T) {
 	if found, err := exists(db, "bad"); found || err != nil {
 		t.Fatal("rollback", err)
 	}
-	if _, err = db.Exec("UPDATE schema_migrations SET version=99"); err != nil {
+	if _, err = db.Exec("UPDATE schema_migrations SET version=99 WHERE scope='game'"); err != nil {
 		t.Fatal(err)
 	}
 	if Apply(db, "game") == nil {
