@@ -4,59 +4,24 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
-	"net/url"
-	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/y1chu666/solvesync/internal/migration"
 )
 
 func (p *portal) rebuildIndex() error {
-	rows, err := p.db.Query("SELECT id FROM games")
+	tx, err := p.db.Begin()
 	if err != nil {
 		return err
 	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err = rows.Scan(&id); err != nil {
-			rows.Close()
-			return err
-		}
-		ids = append(ids, id)
-	}
-	if err = rows.Err(); err != nil {
-		rows.Close()
+	defer tx.Rollback()
+	if err = migration.RebuildMemberIndex(tx); err != nil {
 		return err
 	}
-	rows.Close()
-	if _, err = p.db.Exec("DELETE FROM member_tokens"); err != nil {
-		return err
-	}
-	for _, id := range ids {
-		if id == "original" {
-			err = p.indexMembers(id, p.db)
-		} else {
-			path, err := filepath.Abs(filepath.Join(p.base.cfg.DataDir, "games", id, "team.db"))
-			if err != nil {
-				return err
-			}
-			u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}
-			db, err := sql.Open("sqlite", u.String())
-			if err != nil {
-				return err
-			}
-			err = p.indexMembers(id, db)
-			db.Close()
-			if err != nil {
-				return err
-			}
-		}
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	return tx.Commit()
 }
+
 func (p *portal) indexMembers(id string, db *sql.DB) error {
 	rows, err := db.Query("SELECT id,token_hash FROM users WHERE active=1 AND token_hash IS NOT NULL")
 	if err != nil {
@@ -206,8 +171,9 @@ func (p *portal) memberAPI(w http.ResponseWriter, r *http.Request, scope string)
 		w.WriteHeader(204)
 		return
 	}
-	var id, digest string
-	err := p.db.QueryRow("SELECT game_id,token_hash FROM member_sessions WHERE session_hash=? AND expires_at>unixepoch()", key).Scan(&id, &digest)
+	var id, digest, kind string
+	var expires int64
+	err := p.db.QueryRow("SELECT game_id,token_hash,kind,expires_at FROM member_sessions WHERE session_hash=? AND expires_at>unixepoch()", key).Scan(&id, &digest, &kind, &expires)
 	if err != nil || scope != "" && id != scope {
 		writeError(w, 401, "unauthorized")
 		return
@@ -216,6 +182,15 @@ func (p *portal) memberAPI(w http.ResponseWriter, r *http.Request, scope string)
 	if err != nil {
 		writeError(w, 401, "unauthorized")
 		return
+	}
+	// 赛程变更会触发看板刷新，浏览器凭据随服务端截止时间同步更新。
+	if kind == "contest" && (path == "/api/state" || path == "/api/me") && c != nil {
+		remaining := expires - time.Now().Unix()
+		if remaining <= 0 {
+			writeError(w, 401, "unauthorized")
+			return
+		}
+		setSessionCookie(w, r, c.Value, int(remaining))
 	}
 	w.Header().Set("X-Board-Session", marker)
 	if !g.allowBoard(w, r, strings.TrimPrefix(path, "/")) {

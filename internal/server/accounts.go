@@ -3,7 +3,6 @@ package server
 import (
 	"crypto/subtle"
 	"database/sql"
-	"github.com/y1chu666/solvesync/internal/migration"
 	"net"
 	"net/http"
 	"regexp"
@@ -11,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/y1chu666/solvesync/internal/migration"
 	"golang.org/x/crypto/argon2"
 )
 

@@ -1,13 +1,9 @@
 package server
 
 import (
-	"github.com/y1chu666/solvesync/internal/config"
-	"github.com/y1chu666/solvesync/internal/migration"
-
 	"context"
 	"errors"
 	"flag"
-
 	"log"
 	"net"
 	"net/http"
@@ -15,6 +11,9 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/y1chu666/solvesync/internal/config"
+	"github.com/y1chu666/solvesync/internal/migration"
 )
 
 func Run() {
@@ -36,20 +35,28 @@ func Run() {
 		log.Fatalf("打开数据库失败: %v", err)
 	}
 
-	baseCtx := context.Background()
-	secret, err := store.secret(baseCtx)
-	if err != nil {
-		log.Fatalf("读取会话密钥失败: %v", err)
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	hub := newHub()
-	portal, err := newPortal(&Server{store: store, cfg: cfg, hub: hub, secret: secret})
+	portal, err := newPortal(&Server{store: store, cfg: cfg, hub: hub})
 	if err != nil {
 		log.Fatal(err)
 	}
+	go func() {
+		ticker := time.NewTicker(15 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if _, err := store.db.ExecContext(ctx, "DELETE FROM member_sessions WHERE expires_at<=unixepoch()"); err != nil && ctx.Err() == nil {
+					log.Printf("清理成员会话失败: %v", err)
+				}
+			}
+		}
+	}()
 	srv := &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           http.NewCrossOriginProtection().Handler(portal),

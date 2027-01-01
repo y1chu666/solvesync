@@ -302,7 +302,8 @@ function setSchedule(start, end, now) {
 }
 
 async function fetchState() {
-  const headers = { "X-Board-Session": sessionMarker };
+  const marker = sessionMarker;
+  const headers = { "X-Board-Session": marker };
   if (etag) headers["If-None-Match"] = etag;
   let res;
   try {
@@ -311,7 +312,8 @@ async function fetchState() {
     toast(tr("error.refresh"));
     return;
   }
-  if (sessionActive && (res.ok || res.status === 304)) {
+  if (!sessionActive || marker !== sessionMarker) return;
+  if (res.ok || res.status === 304) {
     const previous = phase;
     setSchedule(...["Start", "End", "Now"].map(key => Number(res.headers.get("X-Contest-" + key))));
     if (state && previous !== phase && res.status === 304) applyState(state);
@@ -559,7 +561,8 @@ function connectSSE() {
     setConn("ok");
     refreshState();
   };
-  es.onerror = () => {
+  es.onerror = event => {
+    if (event.target !== es) return;
     onlineMembers = null;
     if (isCaptain()) renderMembers();
     if (!es) return;

@@ -1,9 +1,6 @@
 package server
 
 import (
-	"github.com/y1chu666/solvesync/internal/config"
-	"sync"
-
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -13,7 +10,10 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/y1chu666/solvesync/internal/config"
 )
 
 type Server struct {
@@ -21,7 +21,6 @@ type Server struct {
 	cfg    config.Config
 	agents sync.Map
 	hub    *Hub
-	secret []byte
 }
 
 type apiError struct {

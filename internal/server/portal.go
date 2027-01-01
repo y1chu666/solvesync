@@ -66,12 +66,7 @@ func (p *portal) board(id string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	secret, err := st.secret(context.Background())
-	if err != nil {
-		st.Close()
-		return nil, err
-	}
-	s := &Server{store: st, secret: secret, cfg: cfg, hub: newHub()}
+	s := &Server{store: st, cfg: cfg, hub: newHub()}
 	p.games[id] = s
 	return s, nil
 }

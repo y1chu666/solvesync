@@ -76,7 +76,6 @@ func (p *portal) edit(ctx context.Context, s *Server, g game, b request) (map[st
 	defer conn.Close()
 	// 新比赛的名单和管理库中的赛程使用同一连接提交，校验失败时一起回滚。
 	if g.ID != "original" {
-
 		table = "catalog.games"
 		if _, err = conn.ExecContext(ctx, "ATTACH DATABASE ? AS catalog", filepath.Join(p.base.cfg.DataDir, "team.db")); err != nil {
 			return nil, err

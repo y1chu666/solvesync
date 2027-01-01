@@ -37,6 +37,8 @@ jobs:
           echo "$files"
           test -z "$files"
       - run: go vet ./...
+      - name: Verify database upgrades and member sessions
+        run: go test -count=1 ./internal/migration ./internal/server -run 'Test(Upgrade|Member|Portal)'
       - run: go test ./...
       - name: Build all platforms
         run: python3 scripts/package-release.py "$RUNNER_TEMP/packages"

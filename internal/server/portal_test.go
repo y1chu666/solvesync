@@ -100,8 +100,32 @@ func TestPortalLifecycle(t *testing.T) {
 	login := loginBody{Token: token}
 	global := call("/api/login", login, nil, 200).Result().Cookies()[0]
 	call("/api/me", nil, global, 200)
+	if err := p.rebuildIndex(); err != nil {
+		t.Fatal(err)
+	}
+	call("/api/me", nil, global, 200)
+	if _, err := p.db.Exec("UPDATE games SET finish=unixepoch()+600 WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	var delta int
+	if err := p.db.QueryRow("SELECT expires_at-finish FROM member_sessions JOIN games ON game_id=id WHERE session_hash=?", hashToken(global.Value)).Scan(&delta); err != nil || delta != 7200 {
+		t.Fatal(delta, err)
+	}
+	refreshed := call("/api/state", nil, global, 200).Result().Cookies()
+	if len(refreshed) != 1 || refreshed[0].MaxAge > 7800 || refreshed[0].MaxAge < 7790 {
+		t.Fatal("schedule cookie")
+	}
 	call("/api/logout", struct{}{}, global, 204)
 	call("/api/me", nil, global, 401)
+	review := call("/api/login", login, nil, 200).Result().Cookies()[0]
+	if _, err := p.db.Exec("UPDATE games SET finish=1 WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	call("/api/me", nil, review, 401)
+	if _, err := p.db.Exec("UPDATE games SET finish=unixepoch()+3600 WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	call("/api/me", nil, review, 401)
 	cookie := call(prefix+"api/login", login, nil, 200).Result().Cookies()[0]
 	call(prefix+"api/me", nil, cookie, 200)
 	call(api, request{Action: "rename", Current: pass, Name: "newname"}, user, 200)

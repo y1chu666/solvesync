@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	_ "embed"
 	"fmt"
+	"strings"
+
 	_ "modernc.org/sqlite"
 )
 
@@ -17,17 +19,26 @@ var portal string
 //go:embed members.sql
 var members string
 
+//go:embed index.go
+var indexSource string
+
 type step struct {
-	name, sql string
-	run       func(*sql.Tx) error
+	name, sql, source string
+	run               func(*sql.Tx) error
 }
 
 var plans = map[string][]step{
-	"game":   {{"baseline", game, nil}},
-	"portal": {{"baseline", portal, nil}, {"members", members, nil}},
+	"game":   {{name: "baseline", sql: game}},
+	"portal": {{name: "baseline", sql: portal}, {name: "members", sql: members, source: indexSource, run: RebuildMemberIndex}},
 }
 
-func (s step) digest() string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s.name+"\n"+s.sql))) }
+func (s step) digest() string {
+	content := s.name + "\n" + s.sql
+	if s.source != "" {
+		content += "\n" + s.source
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.ReplaceAll(content, "\r\n", "\n"))))
+}
 
 func exists(db *sql.DB, name string) (bool, error) {
 	var ok bool

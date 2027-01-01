@@ -1,3 +1,4 @@
+INSERT OR IGNORE INTO games SELECT 'original','root',COALESCE(NULLIF((SELECT value FROM meta WHERE key='contestName'),''),'原有比赛'),COALESCE((SELECT value FROM meta WHERE key='teamName'),''),0,0,'{}' WHERE (EXISTS(SELECT 1 FROM users) OR EXISTS(SELECT 1 FROM challenges)) AND NOT EXISTS(SELECT 1 FROM meta WHERE key='originalState' AND value='deleted');
 CREATE TABLE member_tokens (
  token_hash TEXT PRIMARY KEY,
  game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,

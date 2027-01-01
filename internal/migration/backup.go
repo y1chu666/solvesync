@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"time"
 )
@@ -125,7 +126,16 @@ func snapshot(root, dir string, list []database) error {
 		}
 		sums[path] = fmt.Sprintf("%x", h.Sum(nil))
 	}
-	data, err := json.MarshalIndent(map[string]any{"created": time.Now().UTC(), "databases": list, "sha256": sums}, "", "  ")
+	version := "development"
+	if info, ok := debug.ReadBuildInfo(); ok {
+		version = info.Main.Version
+		for _, setting := range info.Settings {
+			if setting.Key == "vcs.revision" {
+				version = setting.Value
+			}
+		}
+	}
+	data, err := json.MarshalIndent(map[string]any{"build": version, "created": time.Now().UTC(), "databases": list, "sha256": sums}, "", "  ")
 	if err != nil {
 		return err
 	}

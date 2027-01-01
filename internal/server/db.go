@@ -2,17 +2,15 @@ package server
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/y1chu666/solvesync/internal/migration"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 
+	"github.com/y1chu666/solvesync/internal/migration"
 	_ "modernc.org/sqlite"
 )
 
@@ -67,30 +65,8 @@ func (s *Store) ensureMeta(ctx context.Context) error {
 		if _, err := conn.ExecContext(ctx, "INSERT OR IGNORE INTO meta(key, value) VALUES('version', '0')"); err != nil {
 			return err
 		}
-		var n int
-		if err := conn.QueryRowContext(ctx, "SELECT COUNT(*) FROM meta WHERE key='secret'").Scan(&n); err != nil {
-			return err
-		}
-		if n > 0 {
-			return nil
-		}
-		secret := make([]byte, 32)
-		if _, err := rand.Read(secret); err != nil {
-			return err
-		}
-		_, err := conn.ExecContext(ctx,
-			"INSERT INTO meta(key, value) VALUES('secret', ?)",
-			base64.RawURLEncoding.EncodeToString(secret))
-		return err
+		return nil
 	})
-}
-
-func (s *Store) secret(ctx context.Context) ([]byte, error) {
-	var v string
-	if err := s.db.QueryRowContext(ctx, "SELECT value FROM meta WHERE key='secret'").Scan(&v); err != nil {
-		return nil, err
-	}
-	return base64.RawURLEncoding.DecodeString(v)
 }
 
 // writeTx 在单条连接上以 BEGIN IMMEDIATE 开启写事务，fn 返回错误时回滚。

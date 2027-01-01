@@ -206,6 +206,9 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, store *Store, viewer
 		case <-c.done:
 			return
 		case <-c.presence:
+			if valid != nil && !valid() {
+				return
+			}
 			data, err := json.Marshal(h.onlineMembers())
 			if err != nil {
 				return
@@ -215,6 +218,9 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, store *Store, viewer
 			}
 			flusher.Flush()
 		case ev := <-c.ch:
+			if valid != nil && !valid() {
+				return
+			}
 			if !c.alive() || r.Context().Err() != nil {
 				return
 			}
