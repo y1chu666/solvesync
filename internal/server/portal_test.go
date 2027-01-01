@@ -63,11 +63,15 @@ func TestPortalLifecycle(t *testing.T) {
 	if json.Unmarshal(w.Body.Bytes(), &links) != nil {
 		t.Fatal("links")
 	}
-	prefix, token, ok := strings.Cut(links["C"], "#t=")
-	if !ok {
-		t.Fatal("missing link")
+	token := links["C"]
+	if token == "" || strings.Contains(token, "/") {
+		t.Fatal("expected token")
 	}
-	id := strings.Split(prefix, "/")[2]
+	var id string
+	if err := p.db.QueryRow("SELECT game_id FROM member_tokens WHERE token_hash=?", hashToken(token)).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	prefix := "/g/" + id + "/"
 	detail := call(api, request{Action: "detail", ID: id}, user, 200)
 	checkOrder := func(w *httptest.ResponseRecorder, want string) {
 		t.Helper()

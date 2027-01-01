@@ -173,7 +173,8 @@ function showLinks(links, roster = Object.keys(links)) {
     const box = add(row, "div", name);
     const field = add(box, "input");
     field.readOnly = true;
-    field.value = location.origin + path;
+    field.type = "password";
+    field.value = path;
     field.onclick = () => field.select();
     button(row, translate("common.copy"), async (btn) => {
       await navigator.clipboard.writeText(field.value);
@@ -369,7 +370,8 @@ async function detail(g, expanded = false) {
       row.classList.add("detail-link");
       const url = add(row, "input", "", "member-url");
       url.readOnly = true;
-      url.value = location.origin + path;
+      url.type = "password";
+      url.value = path;
       url.setAttribute("aria-label", m.name + " · " + translate("team.loginLink"));
       button(row, translate("common.copy"), async (btn) => {
         await navigator.clipboard.writeText(url.value);

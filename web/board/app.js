@@ -84,16 +84,24 @@ function toast(message) {
 
 /* ---------- 网络请求 ---------- */
 
-const boardPrefix = location.pathname.match(/^\/g\/[\w-]+(?=\/)/)?.[0] || "";
+const legacyEntry = location.hash.startsWith("#t=") || location.pathname.startsWith("/g/");
+if (legacyEntry) history.replaceState(null, "", "/");
+let sessionMarker = "";
+const sessionChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("solvesync-member") : null;
+if (sessionChannel) sessionChannel.onmessage = () => location.reload();
 
 async function api(method, path, body) {
   const init = { method, credentials: "same-origin", headers: {} };
+  if (sessionMarker) init.headers["X-Board-Session"] = sessionMarker;
   if (body !== undefined) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
   try {
-    const res = await fetch(boardPrefix + path, init);
+    const res = await fetch(path, init);
+    if (res.ok && (path === "/api/login" || path === "/api/me")) {
+      sessionMarker = res.headers.get("X-Board-Session") || "";
+    }
     let data = null;
     if (res.status !== 204) {
       try { data = await res.json(); } catch { /* 非 JSON 响应由状态码分支处理 */ }
@@ -107,25 +115,40 @@ async function api(method, path, body) {
 
 /* ---------- 会话入口 ---------- */
 
-async function boot() {
-  const match = /^#t=(.+)$/.exec(location.hash);
-  if (match) {
-    let token = match[1];
-    try { token = decodeURIComponent(token); } catch { /* 保留原始片段作为令牌 */ }
-    const r = await api("POST", "/api/login", { token });
-    if (r.status === 200 && r.data && r.data.user) {
-      history.replaceState(null, "", location.pathname + location.search);
-      enterApp(r.data.user);
-      return;
-    }
-    if (r.status === 401) {
-      showGate("auth.invalidLink", false);
-      return;
-    }
-    showGate(r.status === 0 ? "error.network" : "auth.loginFailed", true);
-    return;
+function bindLogin() {
+  const input = $("member-token");
+  const eye = $("token-eye");
+  function reveal(show) {
+    input.type = show ? "text" : "password";
+    eye.setAttribute("aria-pressed", String(show));
   }
+  eye.onpointerdown = event => event.preventDefault();
+  eye.onclick = () => {
+    input.focus({ preventScroll: true });
+    reveal(input.type === "password");
+  };
+  input.onblur = () => reveal(false);
+  addEventListener("blur", () => reveal(false));
+  $("member-login").onsubmit = async event => {
+    event.preventDefault();
+    reveal(false);
+    const submit = $("member-submit");
+    if (submit.disabled) return;
+    submit.disabled = true;
+    const result = await api("POST", "/api/login", { token: input.value.trim() });
+    submit.disabled = false;
+    input.value = "";
+    if (result.status === 200 && result.data?.user) {
+      sessionChannel?.postMessage("changed");
+      enterApp(result.data.user);
+      return;
+    }
+    showGate(result.status === 401 ? "auth.invalidLink" : result.status ? "auth.loginFailed" : "error.network", false);
+    input.focus();
+  };
+}
 
+async function boot() {
   const r = await api("GET", "/api/me");
   const user = r.data && (r.data.user || r.data);
   if (r.status === 200 && user && user.name) {
@@ -133,7 +156,7 @@ async function boot() {
     return;
   }
   if (r.status === 401) {
-    showGate("auth.linkRequired", false);
+    showGate(legacyEntry ? "auth.legacyEntry" : "auth.linkRequired", false);
     return;
   }
   showGate("auth.loginFailed", true);
@@ -141,6 +164,7 @@ async function boot() {
 
 let gateKeys = [];
 function showGate(message, retryable) {
+  sessionMarker = "";
   gateKeys = [message];
   $("boot").hidden = true;
   $("app").hidden = true;
@@ -207,7 +231,9 @@ function sessionLost(message) {
 }
 
 async function onLogout() {
-  await api("POST", "/api/logout");
+  const result = await api("POST", "/api/logout");
+  if (![204, 401].includes(result.status)) return toast(tr("error.network"));
+  sessionChannel?.postMessage("changed");
   closeSSE();
   resetSession();
   closeSettings();
@@ -276,11 +302,11 @@ function setSchedule(start, end, now) {
 }
 
 async function fetchState() {
-  const headers = {};
+  const headers = { "X-Board-Session": sessionMarker };
   if (etag) headers["If-None-Match"] = etag;
   let res;
   try {
-    res = await fetch(boardPrefix + "/api/state", { credentials: "same-origin", headers });
+    res = await fetch("/api/state", { credentials: "same-origin", headers });
   } catch {
     toast(tr("error.refresh"));
     return;
@@ -519,7 +545,10 @@ navigator.permissions?.query({ name: "notifications" }).then(status => {
 function connectSSE() {
   if (es || !sessionActive) return;
   reportedPermission = notificationAccess();
-  es = new EventSource(boardPrefix + "/api/events?notify=" + reportedPermission);
+  es = new EventSource("/api/events?notify=" + reportedPermission);
+  es.addEventListener("expired", event => {
+    if (event.target === es) sessionLost();
+  });
   es.addEventListener("presence", event => {
     if (event.target !== es) return;
     onlineMembers = new Map(Object.entries(JSON.parse(event.data)));
@@ -1531,5 +1560,6 @@ i18n.ready.then(() => {
   addEventListener("localechange", applyLanguage);
   bindBoardTheme();
   bindEvents();
+  bindLogin();
   boot();
 });

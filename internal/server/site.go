@@ -45,8 +45,8 @@ func (p *portal) saveLinks(gid string, links map[string]string) error {
 		return err
 	}
 	defer tx.Rollback()
-	for name, url := range links {
-		sealed := p.vault.Seal(nil, nil, []byte(url), []byte(gid+"\x00"+name))
+	for name, token := range links {
+		sealed := p.vault.Seal(nil, nil, []byte("v2:"+token), []byte(gid+"\x00"+name))
 		if _, err = tx.Exec("INSERT OR REPLACE INTO saved_links VALUES(?,?,?)", gid, name, sealed); err != nil {
 			return err
 		}
@@ -69,14 +69,19 @@ func (p *portal) readLinks(gid string, db *sql.DB) map[string]string {
 		}
 		raw, err := p.vault.Open(nil, nil, sealed, []byte(gid+"\x00"+name))
 		if err == nil {
-			result[name] = string(raw)
+			token, ok := strings.CutPrefix(string(raw), "v2:")
+			if !ok {
+				_, token, ok = strings.Cut(string(raw), "#t=")
+			}
+			if ok {
+				result[name] = token
+			}
 		}
 	}
 	rows.Close()
-	for name, url := range result {
-		_, token, ok := strings.Cut(url, "#t=")
+	for name, token := range result {
 		var n int
-		if !ok || db.QueryRow("SELECT 1 FROM users WHERE active=1 AND name=? AND token_hash=?", name, hashToken(token)).Scan(&n) != nil {
+		if db.QueryRow("SELECT 1 FROM users WHERE active=1 AND name=? AND token_hash=?", name, hashToken(token)).Scan(&n) != nil {
 			delete(result, name)
 		}
 	}

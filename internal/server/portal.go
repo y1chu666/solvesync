@@ -308,7 +308,7 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 				if _, err = conn.ExecContext(r.Context(), "INSERT INTO users(name,role,token_hash,created_at) VALUES(?,?,?,unixepoch())", name, role, hashToken(token)); err != nil {
 					return err
 				}
-				links[name] = "/g/" + id + "/#t=" + token
+				links[name] = token
 			}
 			return nil
 		})
@@ -431,16 +431,12 @@ func (p *portal) manage(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			s.hub.mu.Unlock()
-			prefix := "/"
-			if g.ID != "original" {
-				prefix = "/g/" + g.ID + "/"
-			}
-			if p.saveLinks(g.ID, map[string]string{b.Name: prefix + "#t=" + token}) != nil {
+			if p.saveLinks(g.ID, map[string]string{b.Name: token}) != nil {
 				writeError(w, 500, "链接保存失败")
 				return
 			}
 			audit(g.ID + "/" + b.Name)
-			writeJSON(w, 200, map[string]string{b.Name: prefix + "#t=" + token})
+			writeJSON(w, 200, map[string]string{b.Name: token})
 			return
 		default:
 			fail()

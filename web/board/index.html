@@ -21,6 +21,17 @@
   <div class="gate-card">
     <language-picker></language-picker><h1 class="gate-title">SolveSync</h1>
     <p id="gate-msg" class="gate-msg"></p>
+    <form id="member-login" autocomplete="off">
+      <div class="token-box">
+        <input id="member-token" type="password" required maxlength="256" autocomplete="off" spellcheck="false" autocapitalize="none" data-aria-label="team.loginLink" data-placeholder="team.loginLink">
+        <button id="token-eye" type="button" aria-pressed="false" data-aria-label="auth.showToken">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3L21 21"/>
+          </svg>
+        </button>
+      </div>
+      <button class="btn btn-primary" id="member-submit" type="submit" data-message="auth.login"></button>
+    </form>
     <button id="gate-retry" class="btn btn-primary" type="button" hidden><span data-message="common.retry">重试</span></button>
   </div>
 </div>
