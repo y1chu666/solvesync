@@ -45,9 +45,8 @@ func newPortal(base *Server) (*portal, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = a.db.Exec(`CREATE TABLE IF NOT EXISTS single_links(game TEXT,member TEXT,digest TEXT UNIQUE,sealed BLOB,PRIMARY KEY(game,member)); CREATE TABLE IF NOT EXISTS saved_links(game TEXT,member TEXT,sealed BLOB,PRIMARY KEY(game,member));
- CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,owner TEXT,title TEXT,team TEXT,start INTEGER,finish INTEGER,raw BLOB);
- INSERT OR IGNORE INTO games SELECT 'original','root',COALESCE(NULLIF((SELECT value FROM meta WHERE key='contestName'),''),'原有比赛'),COALESCE((SELECT value FROM meta WHERE key='teamName'),''),0,0,'{}' WHERE (EXISTS(SELECT 1 FROM users) OR EXISTS(SELECT 1 FROM challenges)) AND NOT EXISTS(SELECT 1 FROM meta WHERE key='originalState' AND value='deleted')`)
+
+	_, err = a.db.Exec(` INSERT OR IGNORE INTO games SELECT 'original','root',COALESCE(NULLIF((SELECT value FROM meta WHERE key='contestName'),''),'原有比赛'),COALESCE((SELECT value FROM meta WHERE key='teamName'),''),0,0,'{}' WHERE (EXISTS(SELECT 1 FROM users) OR EXISTS(SELECT 1 FROM challenges)) AND NOT EXISTS(SELECT 1 FROM meta WHERE key='originalState' AND value='deleted');`)
 	return &portal{vault: vault, accounts: a, base: base, games: map[string]*Server{"original": base}}, err
 }
 func (p *portal) board(id string) (*Server, error) {

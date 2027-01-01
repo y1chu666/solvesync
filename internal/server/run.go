@@ -2,6 +2,7 @@ package server
 
 import (
 	"github.com/y1chu666/solvesync/internal/config"
+	"github.com/y1chu666/solvesync/internal/migration"
 
 	"context"
 	"errors"
@@ -25,6 +26,11 @@ func Run() {
 	if err != nil {
 		log.Fatalf("配置错误: %v", err)
 	}
+	lock, err := migration.Prepare(cfg.DataDir, cfg.MigrationBackups)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer lock.Close()
 	store, err := openStore(cfg.DataDir)
 	if err != nil {
 		log.Fatalf("打开数据库失败: %v", err)

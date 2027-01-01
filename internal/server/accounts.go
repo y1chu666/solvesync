@@ -3,6 +3,7 @@ package server
 import (
 	"crypto/subtle"
 	"database/sql"
+	"github.com/y1chu666/solvesync/internal/migration"
 	"net"
 	"net/http"
 	"regexp"
@@ -24,10 +25,7 @@ type accounts struct {
 var accountName = regexp.MustCompile("^[a-zA-Z0-9_.-]{1,48}$")
 
 func newAccounts(db *sql.DB) (*accounts, error) {
-	_, err := db.Exec(`
- CREATE TABLE IF NOT EXISTS managers(name TEXT PRIMARY KEY, salt TEXT, digest BLOB, enabled INTEGER DEFAULT 1);
- CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, manager TEXT, expires INTEGER);
- CREATE TABLE IF NOT EXISTS audit(at INTEGER, actor TEXT, action TEXT, target TEXT);`)
+	err := migration.Apply(db, "portal")
 	return &accounts{db: db, hashing: make(chan struct{}, 2)}, err
 }
 

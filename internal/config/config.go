@@ -9,16 +9,18 @@ import (
 )
 
 type Config struct {
-	Listen    string `json:"listen"`
-	DataDir   string `json:"data_dir"`
-	PublicURL string `json:"public_url"`
+	MigrationBackups int    `json:"migration_backups"`
+	Listen           string `json:"listen"`
+	DataDir          string `json:"data_dir"`
+	PublicURL        string `json:"public_url"`
 }
 
 func Default() Config {
 	return Config{
-		Listen:    "127.0.0.1:18080",
-		DataDir:   "data",
-		PublicURL: "http://127.0.0.1:18080",
+		MigrationBackups: 3,
+		Listen:           "127.0.0.1:18080",
+		DataDir:          "data",
+		PublicURL:        "http://127.0.0.1:18080",
 	}
 }
 
