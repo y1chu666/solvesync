@@ -133,7 +133,7 @@ var consent = template.Must(template.New("consent").Parse(`<!doctype html><html 
 {{if .Redirect}}<p>授权回调地址 / Redirect URI<br><code>{{.Redirect}}</code></p>{{end}}
 <p>仅在本人发起请求且信任客户端时继续。客户端将能以您的身份认领题目和标记解出。</p>
 <p>Only authorize a trusted client you requested. It can claim and mark challenges solved on your behalf.</p>
-<form method="post"><input type="hidden" name="csrf" value="{{.Nonce}}"><label>成员登录链接 / Member URL<input required type="password" autocomplete="off" name="link"></label><button>授权 / Authorize</button></form></main></html>`))
+<form method="post"><input type="hidden" name="csrf" value="{{.Nonce}}"><label>成员登录令牌 / Member token<input required type="password" autocomplete="off" name="token"></label><button>授权 / Authorize</button></form></main></html>`))
 
 func renderConsent(w http.ResponseWriter, r *http.Request, a *authorization) {
 	nonce := newOpaque()

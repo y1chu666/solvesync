@@ -110,6 +110,11 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(path, "/g/") {
 		id, tail, ok := strings.Cut(path[3:], "/")
+		if ok && tail == "" {
+			r.URL.Path = "/"
+			p.base.ServeHTTP(w, r)
+			return
+		}
 		g, err := p.lookup(id)
 		if !ok || id == "original" || err != nil {
 			http.NotFound(w, r)

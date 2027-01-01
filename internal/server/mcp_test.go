@@ -118,7 +118,10 @@ func TestAgentSync(t *testing.T) {
 	if !strings.HasPrefix(link, ts.URL+"/mcp/bind?") {
 		t.Fatal("invalid binding URL")
 	}
-	consentTest(t, link, ts.URL+"/g/second/#t="+next, 200)
+	if err := p.indexMembers("second", second.store.db); err != nil {
+		t.Fatal(err)
+	}
+	consentTest(t, link, next, 200)
 
 	if got := call("verify_login", map[string]any{}); got != "已认证\n比赛名称：Second\n队名：Team\n成员名：C\n是否可用：是" {
 		t.Fatal("incorrect identity after switching contests")
@@ -165,7 +168,7 @@ func consentTest(t *testing.T, link, member string, status int) string {
 	if len(m) != 2 {
 		t.Fatal("consent unavailable", resp.StatusCode)
 	}
-	resp, e = c.PostForm(link, url.Values{"link": {member}, "csrf": {string(m[1])}})
+	resp, e = c.PostForm(link, url.Values{"token": {member}, "csrf": {string(m[1])}})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -190,7 +193,7 @@ func authorizeTest(t *testing.T, base, member string) string {
 	}
 	v := newOpaque()
 	q := url.Values{"client_id": {reg.ID}, "response_type": {"code"}, "state": {"check"}, "redirect_uri": {"http://127.0.0.1:7777/callback"}, "code_challenge_method": {"S256"}, "code_challenge": {pkce(v)}, "resource": {base + "/mcp"}}
-	dest, e := url.Parse(consentTest(t, base+"/oauth/authorize?"+q.Encode(), base+"/#t="+member, 303))
+	dest, e := url.Parse(consentTest(t, base+"/oauth/authorize?"+q.Encode(), member, 303))
 	if e != nil || dest.Query().Get("state") != "check" {
 		t.Fatal("state")
 	}
@@ -275,7 +278,7 @@ func TestDeviceRestart(t *testing.T) {
 					t.Fatal("pair")
 				}
 				link := strings.Fields(result.Content[0].(*mcp.TextContent).Text)[1]
-				consentTest(t, strings.Replace(link, origin, ts.URL, 1), ts.URL+"/#t="+member, 200)
+				consentTest(t, strings.Replace(link, origin, ts.URL, 1), member, 200)
 			}
 			name := []string{"start_challenge", "solve_challenge"}[n]
 			result, e := cs.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: target{"Test", "Web"}})
