@@ -16,7 +16,9 @@
 
 ### 认证
 
-- `POST /api/login`：请求体 `{"token":"..."}`，成功后设置 `ctfn_session` Cookie，返回 `{"user":{"name":"...","role":"..."}}`；失败返回 401 `{"error":"invalid_token"}`。
+使用 `/api/` 时，服务端根据个人令牌定位比赛。现有客户端仍可使用 `/g/{id}/api/` 及其独立 Cookie。同一会话的请求应沿用相同前缀。登录请求体仅提交个人令牌。看板提交登录或 `/api/me` 返回的 `X-Board-Session` 标记，以便在其他标签页切换身份后拒绝旧请求。登录过于频繁时返回 429。管理端签发的成员凭据按成员名称返回原始令牌，独立 MCP 地址仍为 URL。
+
+- `POST /api/login`：请求体 `{"token":"..."}`，成功后设置 `solvesync_member` Cookie，返回 `{"user":{"name":"...","role":"..."}}`；失败返回 401 `{"error":"invalid_token"}`。
 - `POST /api/logout`：清除 Cookie，返回 204。
 - `GET /api/me`：返回当前成员。
 - 其他 `/api/*` 需登录；未登录返回 401 `{"error":"unauthorized"}`，权限不足返回 403 `{"error":"forbidden"}`。
@@ -60,7 +62,7 @@ data: {"id":13,"type":"solved","challengeId":3,"category":"Web","title":"Ez SQLi
 ## curl 验证示例
 
 ```sh
-BASE=http://127.0.0.1:18080/g/CONTEST_ID
+BASE=http://127.0.0.1:18080
 
 # 登录并保存 Cookie
 curl -i -c /tmp/cap.jar -H 'Content-Type: application/json' \

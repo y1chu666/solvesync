@@ -16,3 +16,7 @@ CGO_ENABLED=0 go build -o solvesync .
 For Linux on AMD64 use `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o solvesync-linux-amd64 .`.
 
 Use English camelCase segments separated by dots, such as `team.nameNotSet`. The manager derives valid keys from `web/locales/en.json` at compile time.
+
+## Database migrations
+
+Register append-only steps in `internal/migration` under `portal` or `game`. Embed SQL and the source of any Go data conversion in the step checksum. Freeze published files. Run schema changes and their history record in the same transaction. Keep schema changes out of request handlers. Test empty initialization, legacy data, upgrades across versions, interrupted retries and future-version rejection with isolated databases. CI runs these checks before packaging.

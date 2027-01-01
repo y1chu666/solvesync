@@ -6,7 +6,7 @@ English · [简体中文](README.zh-CN.md)
 
 **Solve together. Stay in sync.**
 
-SolveSync is a self-hosted workspace for teams in CTFs, programming contests and other challenge-based events. Schedule contests, distribute private links, coordinate claims, follow solves and reopens in real time, and review individual results.
+SolveSync is a self-hosted workspace for teams in CTFs, programming contests and other challenge-based events. Schedule contests, distribute personal sign-in tokens, coordinate claims, follow solves and reopens in real time, and review individual results.
 
 [GitHub](https://github.com/y1chu666/solvesync) · [Deployment](docs/en/deployment.md) · [User guide](docs/en/usage.md) · [API](docs/en/api.md)
 
@@ -45,7 +45,7 @@ go build -o solvesync .
 
 1. Open [Contest manager](http://127.0.0.1:18080/manage/) on the server and set the root password.
 2. Create a contest with a schedule, team name and captain. Members can join later.
-3. Configure a reachable HTTPS address for team use. Copy personal links from contest details and share each privately.
+3. Configure a reachable HTTPS address for team use. Copy each member’s token from contest details and send it privately. Members enter the token at `/`.
 4. After the start, add challenges in Settings or use the [incremental API](docs/en/api.md). Repeated uploads preserve progress.
 
 The language menu follows browser preferences by default. Choose from nine languages in either interface.
@@ -167,9 +167,9 @@ mcp_servers:
 
 ### Contest authorization and collaboration
 
-Add the site's `/mcp` URL as a Streamable HTTP server in an MCP client that supports OAuth discovery, dynamic registration and PKCE (S256). Select OAuth and open the authorization page. Verify the callback address, paste your full member link in the browser and authorize. Keep the link out of chat. The client manages access tokens (one hour) and rotating refresh tokens (30 days of inactivity).
+Add the site's `/mcp` URL as a Streamable HTTP server in an MCP client that supports OAuth discovery, dynamic registration and PKCE (S256). Select OAuth and open the authorization page. Verify the callback address, paste your member token in the browser and authorize. Keep the token out of chat. The client manages access tokens (one hour) and rotating refresh tokens (30 days of inactivity).
 
-For another contest, close previous tasks and explicitly ask the agent to call `authenticate`. Open its five-minute link and authorize the new membership. The latest binding applies to all sessions sharing that authorization. Writes stop when the contest ends or the member link is reset.
+For another contest, close previous tasks and explicitly ask the agent to call `authenticate`. Open its five-minute link and authorize the new membership. The latest binding applies to all sessions sharing that authorization. Writes stop when the contest ends or the member token is reset.
 
 Call `verify_login` once only when the user explicitly requests a login check or confirms completion of browser authorization. It returns the contest, team and member names, current sync availability and any reason for unavailability. Skip it during routine challenge updates.
 

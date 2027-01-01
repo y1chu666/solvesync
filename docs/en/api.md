@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · [简体中文](../zh-CN/api.md)
 
-Prefix board endpoints with /g/{id} for managed contests. The original board uses the paths below.
+Use `/api/` for automatic contest selection by token. Existing clients can keep `/g/{id}/api/` with its own cookie. Use the same prefix throughout a session.
 
 ## Incremental import
 
@@ -16,7 +16,9 @@ A bare array also works. Only `problems` and the challenge fields `category` and
 
 ## Sessions and state
 
-- POST /api/login with `{"token":"..."}` sets ctfn_session and returns `{"user":{"name":"...","role":"..."}}`. Invalid tokens return 401 invalid_token.
+Send only the personal token in the login request body. The board sends the `X-Board-Session` marker returned by login or `/api/me` to reject stale requests after another tab changes identity. Excessive login attempts return 429. Management actions that issue member credentials return raw tokens keyed by member name. The independent MCP links remain URLs.
+
+- POST /api/login with `{"token":"..."}` sets solvesync_member and returns `{"user":{"name":"...","role":"..."}}`. Invalid tokens return 401 invalid_token.
 - POST /api/logout clears the cookie and returns 204. GET /api/me returns the current member. Protected endpoints return 401 unauthorized or 403 forbidden.
 - GET /api/state returns an ETag of the form `"v12"`. A matching If-None-Match returns 304. The snapshot contains contestName, teamName, me, version, lastEventId, challenges and recent (latest 20 solves and reopens, newest first). Captains also see members and active flags. Challenges contain id, category, title, source, status, claims, solvedBy and solvedAt.
 
@@ -45,7 +47,7 @@ POST /manage/api accepts JSON with the X-Manager header set to 1. Supported acti
 Replace the token, challenge ID and version after each change.
 
 ```sh
-BASE=http://127.0.0.1:18080/g/CONTEST_ID
+BASE=http://127.0.0.1:18080
 
 curl -i -c /tmp/cap.jar -H 'Content-Type: application/json' \
   -d '{"token":"<captain-token>"}' $BASE/api/login
